@@ -20,4 +20,4 @@ Allow: /
 Disallow: /api/
 
 # Sitemap location
-Sitemap: http://localhost:3000/sitemap.xml
+Sitemap: https://siteauditor-360.pages.dev/sitemap.xml

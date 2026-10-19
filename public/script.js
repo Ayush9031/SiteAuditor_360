@@ -8,6 +8,20 @@ function escapeHtml(s) {
     .replace(/'/g, "&#039;");
 }
 
+// Google Tag Manager & Google Analytics 4 Event Dispatcher
+function trackGtmEvent(eventName, params = {}) {
+  try {
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({
+      event: eventName,
+      ...params,
+      timestamp: Date.now()
+    });
+  } catch (e) {
+    // Ignore tracking errors in headless/offline modes
+  }
+}
+
 let eventSource = null;
 
 // ─── ACCESSIBILITY & KEYBOARD NAVIGATION (ENTER, TAB, ARROWS, ESCAPE) ───
@@ -251,6 +265,12 @@ async function runFullAudit() {
   if (!runPagespeed && !runDeadlinks && !runA11y && !runW3c && !runSecurity) {
     return alert("Please select at least one test to run.");
   }
+
+  trackGtmEvent('audit_initiated', {
+    audit_type: 'full_audit',
+    target_url: url,
+    options: { pagespeed: runPagespeed, deadlinks: runDeadlinks, a11y: runA11y, w3c: runW3c, security: runSecurity }
+  });
 
   // Reset UI
   document.getElementById("loader").classList.remove("hidden");
