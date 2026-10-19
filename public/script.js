@@ -1,0 +1,3557 @@
+function escapeHtml(s) {
+  if (s === null || s === undefined) return "";
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+let eventSource = null;
+
+// ─── ACCESSIBILITY & KEYBOARD NAVIGATION (ENTER, TAB, ARROWS, ESCAPE) ───
+document.addEventListener("DOMContentLoaded", () => {
+  // 1. Enter key support on all tool inputs
+  const enterBindings = [
+    { id: "urlInput", handler: runFullAudit },
+    { id: "pagespeedUrlInput", handler: runSinglePagespeed },
+    { id: "deadlinksUrlInput", handler: runSingleDeadlinks },
+    { id: "a11yClassicUrlInput", handler: runSingleA11yClassic },
+    { id: "w3cUrlInput", handler: runSingleW3c },
+    { id: "securityUrlInput", handler: runSingleSecurity },
+    { id: "a11y2UrlInput", handler: runAccessibilityTest2 },
+    { id: "secHeadersUrlInput", handler: runSecurityHeadersScan },
+    { id: "singleSeoUrl", handler: runSingleSeo },
+    { id: "ieTargetUrl", handler: () => document.getElementById("ieForm")?.dispatchEvent(new Event("submit")) }
+  ];
+
+  enterBindings.forEach(({ id, handler }) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handler();
+        }
+      });
+    }
+  });
+
+  // 1b. Live URL input synchronization across all tool search boxes
+  const allToolInputs = [
+    "urlInput",
+    "pagespeedUrlInput",
+    "deadlinksUrlInput",
+    "a11yClassicUrlInput",
+    "w3cUrlInput",
+    "securityUrlInput",
+    "a11y2UrlInput",
+    "secHeadersUrlInput",
+    "singleSeoUrl"
+  ];
+
+  allToolInputs.forEach(inputId => {
+    const el = document.getElementById(inputId);
+    if (el) {
+      el.addEventListener("input", (e) => {
+        const val = e.target.value;
+        allToolInputs.forEach(otherId => {
+          if (otherId !== inputId) {
+            const otherEl = document.getElementById(otherId);
+            if (otherEl && otherEl.value !== val) {
+              otherEl.value = val;
+            }
+          }
+        });
+      });
+    }
+  });
+
+  // 2. Test selector chips - Keyboard toggle with Enter or Space
+  document.querySelectorAll(".test-chip").forEach(chip => {
+    chip.setAttribute("tabindex", "0");
+    chip.setAttribute("role", "checkbox");
+    const checkbox = chip.querySelector("input[type=checkbox]");
+    if (checkbox) {
+      chip.setAttribute("aria-checked", checkbox.checked ? "true" : "false");
+      checkbox.addEventListener("change", (e) => {
+        chip.classList.toggle("active", e.target.checked);
+        chip.setAttribute("aria-checked", e.target.checked ? "true" : "false");
+      });
+    }
+
+    chip.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        if (checkbox) {
+          checkbox.checked = !checkbox.checked;
+          checkbox.dispatchEvent(new Event("change"));
+        }
+      }
+    });
+  });
+
+  // 3. Tab Switcher Navigation - Keyboard arrow keys, Enter, and Space across all 8 tabs
+  const navTabs = [
+    document.getElementById("tabClassic"),
+    document.getElementById("tabPagespeed"),
+    document.getElementById("tabDeadlinks"),
+    document.getElementById("tabA11yClassic"),
+    document.getElementById("tabW3c"),
+    document.getElementById("tabSecurity"),
+    document.getElementById("tabA11y2"),
+    document.getElementById("tabSecHeaders")
+  ].filter(Boolean);
+
+  navTabs.forEach((tab, index) => {
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-selected", tab.classList.contains("active") ? "true" : "false");
+    tab.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const next = navTabs[(index + 1) % navTabs.length];
+        next.focus();
+        next.click();
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const prev = navTabs[(index - 1 + navTabs.length) % navTabs.length];
+        prev.focus();
+        prev.click();
+      }
+    });
+  });
+
+  // 5. Accordion headers - Keyboard toggle with Enter or Space
+  document.querySelectorAll(".accordion-header").forEach(header => {
+    header.setAttribute("tabindex", "0");
+    header.setAttribute("role", "button");
+    header.setAttribute("aria-expanded", "false");
+    header.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        header.click();
+        const isOpen = header.closest(".accordion-section")?.classList.contains("open");
+        header.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      }
+    });
+  });
+
+  // 6. W3C filter labels - Keyboard toggle with Enter or Space
+  document.querySelectorAll(".w3c-filter-label").forEach(label => {
+    label.setAttribute("tabindex", "0");
+    label.setAttribute("role", "button");
+    label.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        label.click();
+      }
+    });
+  });
+
+  // 7. Global Modal Keydown Listener (Escape key to close, Tab trapping)
+  document.addEventListener("keydown", (e) => {
+    const modalBackdrop = document.getElementById("a11y2ModalBackdrop");
+    if (!modalBackdrop || modalBackdrop.classList.contains("hidden")) return;
+
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeA11y2Modal();
+      return;
+    }
+
+    if (e.key === "Tab") {
+      const focusable = modalBackdrop.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (e.shiftKey) {
+        if (document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else {
+        if (document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+  });
+});
+
+function toggleAccordion(id) {
+  const content = document.getElementById(id);
+  const section = content.closest('.accordion-section');
+  section.classList.toggle('open');
+}
+
+function filterW3c(type, el) {
+  // Update active state of labels
+  document.querySelectorAll('.w3c-filter-label').forEach(label => label.classList.remove('active'));
+  el.classList.add('active');
+
+  const cards = document.querySelectorAll('.w3c-card');
+  cards.forEach(card => {
+    if (type === 'all') {
+      card.classList.remove('hidden');
+    } else {
+      if (card.classList.contains(`w3c-item-${type}`)) {
+        card.classList.remove('hidden');
+      } else {
+        card.classList.add('hidden');
+      }
+    }
+  });
+}
+
+function isTestEnabled(id) {
+  return document.getElementById(id).checked;
+}
+
+function syncGlobalUrl(url) {
+  if (!url) return;
+  const allToolInputs = [
+    "urlInput",
+    "pagespeedUrlInput",
+    "deadlinksUrlInput",
+    "a11yClassicUrlInput",
+    "w3cUrlInput",
+    "securityUrlInput",
+    "a11y2UrlInput",
+    "secHeadersUrlInput",
+    "singleSeoUrl",
+    "ieTargetUrl"
+  ];
+  allToolInputs.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.value !== url) {
+      el.value = url;
+    }
+  });
+}
+
+async function runFullAudit() {
+  let url = document.getElementById("urlInput").value.trim();
+  if (!url) return alert("Please enter a URL");
+
+  if (!/^https?:\/\//i.test(url)) {
+    url = 'https://' + url;
+    document.getElementById("urlInput").value = url;
+  }
+  syncGlobalUrl(url);
+
+  const runPagespeed = isTestEnabled("chkPagespeed");
+  const runDeadlinks = isTestEnabled("chkDeadlinks");
+  const runA11y = isTestEnabled("chkAccessibility");
+  const runW3c = isTestEnabled("chkW3c");
+  const runSecurity = isTestEnabled("chkSecurity");
+
+  if (!runPagespeed && !runDeadlinks && !runA11y && !runW3c && !runSecurity) {
+    return alert("Please select at least one test to run.");
+  }
+
+  // Reset UI
+  document.getElementById("loader").classList.remove("hidden");
+  document.getElementById("results").classList.add("hidden");
+
+  // Show/hide sections based on selection
+  document.getElementById("pagespeedBlock").style.display = runPagespeed ? "" : "none";
+  document.getElementById("deadlinkBlock").style.display = runDeadlinks ? "" : "none";
+  document.getElementById("accessibilityBlock").style.display = runA11y ? "" : "none";
+  document.getElementById("w3cBlock").style.display = runW3c ? "" : "none";
+  document.getElementById("securityBlock").style.display = runSecurity ? "" : "none";
+
+  if (runDeadlinks) {
+    document.getElementById("crawlerTableBody").innerHTML = "";
+    document.getElementById("crawlerEmptyState").style.display = "block";
+    document.getElementById("crawledCount").textContent = "0";
+    document.getElementById("queuedCount").textContent = "0";
+    document.getElementById("brokenCount").textContent = "0";
+    const statusEl = document.getElementById("crawlerStatusText");
+    statusEl.textContent = "🕷️ Crawling in progress...";
+    statusEl.style.color = "var(--color-blue)";
+    statusEl.style.animation = "pulse 1.5s infinite";
+  }
+
+  if (runPagespeed) {
+    resetPanel("mobile");
+    resetPanel("desktop");
+    document.getElementById("mobileStatus").textContent = "⏳ Scanning...";
+    document.getElementById("desktopStatus").textContent = "⏳ Waiting...";
+  }
+
+  if (runA11y) {
+    document.getElementById("waveSummary").innerHTML = "<p style='padding:16px; color:#94a3b8;'>⏳ Scanning...</p>";
+  }
+
+  if (runW3c) {
+    document.getElementById("w3cStatusText").textContent = "⏳ Scanning...";
+    document.getElementById("w3cStatusText").style.color = "var(--color-blue)";
+    document.getElementById("w3cStatusBadge").textContent = "⏳ Scanning...";
+    document.getElementById("w3cStatusBadge").className = "status-badge scanning";
+    document.getElementById("w3cCountTotal").textContent = "0";
+    document.getElementById("w3cCountErrors").textContent = "0";
+    document.getElementById("w3cCountWarnings").textContent = "0";
+    document.getElementById("w3cIssues").innerHTML = "";
+    document.getElementById("w3cBlock").classList.remove("open");
+  }
+
+  if (runSecurity) {
+    document.getElementById("securityScoreText").textContent = "⏳ Scanning...";
+    document.getElementById("securityScoreText").style.color = "var(--color-primary)";
+    document.getElementById("securityStatusText").textContent = "Connecting to security services...";
+    document.getElementById("securityStatusText").style.color = "var(--color-text-secondary)";
+    document.getElementById("securityTableBody").innerHTML = "";
+    document.getElementById("securityEmptyState").style.display = "block";
+    document.getElementById("securityEmptyState").textContent = "Waiting for results...";
+  }
+
+  document.getElementById("results").classList.remove("hidden");
+  document.getElementById("loader").classList.add("hidden");
+
+  // Run audits concurrently for maximum performance
+  const parallelTasks = [];
+
+  if (runPagespeed) {
+    parallelTasks.push(fetchPageSpeedForPanel(url, "mobile"));
+    parallelTasks.push(fetchPageSpeedForPanel(url, "desktop"));
+  }
+
+  if (runA11y) {
+    parallelTasks.push(fetchAccessibility(url));
+  }
+
+  if (runW3c) {
+    parallelTasks.push(runW3C(url));
+  }
+
+  // Background streaming tasks
+  if (runDeadlinks) {
+    startCrawler(url);
+  }
+
+  if (runSecurity) {
+    startSecurityScan(url);
+  }
+
+  if (parallelTasks.length > 0) {
+    await Promise.allSettled(parallelTasks);
+  }
+}
+
+function resetPanel(prefix) {
+  const cap = prefix.charAt(0).toUpperCase() + prefix.slice(1);
+  const prefixes = [prefix, "single" + cap];
+
+  prefixes.forEach(p => {
+    const scoreEl = document.getElementById(`${p}Score`);
+    const meterEl = document.getElementById(`${p}Meter`);
+    const metricsEl = document.getElementById(`${p}Metrics`);
+    const oppsEl = document.getElementById(`${p}Opps`);
+
+    if (scoreEl) {
+      scoreEl.textContent = "-";
+      scoreEl.style.color = "var(--color-text-secondary)";
+    }
+    if (meterEl) {
+      meterEl.style.strokeDashoffset = 126;
+      meterEl.style.stroke = "var(--color-border)";
+    }
+    if (metricsEl) metricsEl.innerHTML = "";
+    if (oppsEl) oppsEl.innerHTML = "";
+  });
+}
+
+async function fetchPageSpeedForPanel(url, strategy) {
+  const cap = strategy.charAt(0).toUpperCase() + strategy.slice(1);
+  const statusEls = [
+    document.getElementById(`${strategy}Status`),
+    document.getElementById(`single${cap}Status`)
+  ].filter(Boolean);
+
+  statusEls.forEach(el => {
+    el.textContent = "⏳ Scanning...";
+    el.style.color = "var(--color-blue)";
+  });
+
+  try {
+    const res = await fetch("/pagespeed?url=" + encodeURIComponent(url) + "&strategy=" + strategy + "&_t=" + Date.now());
+
+    if (!res.ok) {
+      let errMsg = "Server error " + res.status;
+      try { const d = await res.json(); errMsg = d.error || errMsg; } catch (_) { }
+      console.error("PageSpeed " + strategy + ":", errMsg);
+      statusEls.forEach(el => {
+        el.textContent = "❌ Failed";
+        el.style.color = "var(--color-red)";
+      });
+      return;
+    }
+
+    const data = await res.json();
+    renderPanel(strategy, data);
+    statusEls.forEach(el => {
+      el.textContent = "✅ Done";
+      el.style.color = "var(--color-green)";
+    });
+  } catch (e) {
+    console.error("PageSpeed " + strategy + " error:", e);
+    statusEls.forEach(el => {
+      el.textContent = "❌ Error";
+      el.style.color = "var(--color-red)";
+    });
+  }
+}
+
+function renderPanel(prefix, data) {
+  const cap = prefix.charAt(0).toUpperCase() + prefix.slice(1);
+  const prefixes = [prefix, "single" + cap];
+
+  prefixes.forEach(p => {
+    const meterEl = document.getElementById(p + "Meter");
+    const scoreEl = document.getElementById(p + "Score");
+    if (!meterEl || !scoreEl) return;
+
+    // Score gauge
+    const score = Math.round(data.scores.performance);
+    scoreEl.textContent = score;
+    const offset = 126 - (126 * (score / 100));
+    meterEl.style.strokeDashoffset = offset;
+
+    let color = 'var(--color-red)';
+    if (score >= 90) color = 'var(--color-green)';
+    else if (score >= 50) color = 'var(--color-orange)';
+    meterEl.style.stroke = color;
+    scoreEl.style.color = color;
+
+    // Category scores row
+    const catScores = [
+      { label: 'A11y', val: data.scores.accessibility },
+      { label: 'Best Practices', val: data.scores.bestPractices },
+      { label: 'SEO', val: data.scores.seo }
+    ];
+    const catEl = document.getElementById(p + "Metrics");
+    
+    // CrUX real-user data banner
+    let cruxHtml = '';
+    if (data.cruxData && data.cruxData.overallCategory) {
+      const cat = data.cruxData.overallCategory;
+      const catColor = cat === 'FAST' ? 'good' : (cat === 'AVERAGE' ? 'average' : 'poor');
+      const catLabel = cat === 'FAST' ? 'Passed' : (cat === 'AVERAGE' ? 'Needs Improvement' : 'Failed');
+      cruxHtml = '<div class="crux-banner ' + catColor + '"><span class="metric-icon status-' + catColor + '" style="width:10px;height:10px;"></span> Core Web Vitals: <strong>' + catLabel + '</strong></div>';
+    }
+
+    // Category score badges
+    let catHtml = '<div class="cat-scores">';
+    catScores.forEach(function(c) {
+      let sc = c.val;
+      let cl = sc >= 90 ? 'good' : (sc >= 50 ? 'average' : 'poor');
+      catHtml += '<div class="cat-badge ' + cl + '"><span>' + sc + '</span>' + c.label + '</div>';
+    });
+    catHtml += '</div>';
+
+    // Core Web Vitals metrics (lab data)
+    const metricKeys = [
+      { key: 'fcp', label: 'FCP' }, { key: 'lcp', label: 'LCP' },
+      { key: 'tbt', label: 'TBT' }, { key: 'cls', label: 'CLS' },
+      { key: 'speedIndex', label: 'SI' }, { key: 'inp', label: 'INP' }
+    ];
+
+    let metricsHtml = '<div class="mini-metrics-grid">';
+    metricKeys.forEach(function(m) {
+      const d = data.coreWebVitals[m.key];
+      if (!d) return; // skip if metric not available (e.g. INP)
+      metricsHtml += '<div class="mini-metric-item"><span class="metric-icon status-' + d.status + '" style="width:10px;height:10px;"></span><span class="mini-label">' + m.label + '</span><span class="mini-value ' + d.status + '">' + (d.displayValue || '-') + '</span></div>';
+    });
+    metricsHtml += '</div>';
+
+    if (catEl) catEl.innerHTML = cruxHtml + catHtml + metricsHtml;
+
+    // Opportunities
+    const oppsContainer = document.getElementById(p + "Opps");
+    if (oppsContainer) {
+      const opps = data.opportunities || [];
+      if (opps.length === 0) {
+        oppsContainer.innerHTML = "<p style='color:var(--color-text-secondary); font-size:13px; padding:8px 0;'>No opportunities found.</p>";
+      } else {
+        let oppsHtml = '';
+        opps.slice(0, 5).forEach(function(o) {
+          oppsHtml += '<div class="mini-opp"><span class="metric-icon status-average" style="width:8px;height:8px;flex-shrink:0;margin-top:4px;"></span><div><div style="font-size:13px; color:var(--color-blue); font-weight:500;">' + o.title + '</div><div style="font-size:11px; color:var(--color-text-secondary);">' + o.savings + '</div></div></div>';
+        });
+        oppsContainer.innerHTML = oppsHtml;
+      }
+    }
+  });
+}
+
+function startCrawler(url) {
+  if (eventSource) eventSource.close();
+  const maxPages = document.getElementById('singleCrawlDepth')?.value || document.getElementById('crawlDepth')?.value || '500';
+  eventSource = new EventSource("/api/crawl?url=" + encodeURIComponent(url) + "&maxPages=" + maxPages);
+  let brokenCounter = 0;
+
+  // Link type icons
+  var typeIcons = { a: '🔗', img: '🖼️', link: '📄', script: '⚙️', iframe: '🪟', page: '📑' };
+
+  const statusEls = [document.getElementById("crawlerStatusText"), document.getElementById("singleCrawlerStatusText")].filter(Boolean);
+  const crawledEls = [document.getElementById("crawledCount"), document.getElementById("singleCrawledCount")].filter(Boolean);
+  const queuedEls = [document.getElementById("queuedCount"), document.getElementById("singleQueuedCount")].filter(Boolean);
+  const brokenEls = [document.getElementById("brokenCount"), document.getElementById("singleBrokenCount")].filter(Boolean);
+  const currentUrlEls = [document.getElementById("crawlerCurrentUrl"), document.getElementById("singleCrawlerCurrentUrl")].filter(Boolean);
+  const tbodies = [document.getElementById("crawlerTableBody"), document.getElementById("singleCrawlerTableBody")].filter(Boolean);
+  const emptyStates = [document.getElementById("crawlerEmptyState"), document.getElementById("singleCrawlerEmptyState")].filter(Boolean);
+
+  eventSource.onmessage = function(e) {
+    var data = JSON.parse(e.data);
+
+    if (data.type === 'status') {
+      statusEls.forEach(el => el.textContent = '🕷️ ' + data.message);
+    }
+
+    if (data.type === 'progress') {
+      crawledEls.forEach(el => el.textContent = data.scanned);
+      queuedEls.forEach(el => el.textContent = data.queued);
+      if (data.currentUrl) {
+        currentUrlEls.forEach(el => el.textContent = "Checking: " + data.currentUrl);
+      }
+    }
+
+    if (data.type === 'broken') {
+      brokenCounter++;
+      brokenEls.forEach(el => el.textContent = brokenCounter);
+      emptyStates.forEach(el => el.style.display = "none");
+
+      // Status badge with description
+      var statusStr = data.status || "Error";
+      var badgeBg = "#d93025"; // Red for 4xx/5xx
+      if (statusStr.indexOf("Timeout") >= 0)     badgeBg = "#e37400"; // orange
+      else if (statusStr.indexOf("DNS") >= 0)    badgeBg = "#7b2fa6"; // purple
+      else if (statusStr.indexOf("Network") >= 0) badgeBg = "#5f6368"; // grey
+      else if (statusStr.indexOf("403") >= 0)    badgeBg = "#e37400"; // orange
+      else if (statusStr.indexOf("301") >= 0 || statusStr.indexOf("302") >= 0) badgeBg = "#1a73e8"; // blue for redirects
+
+      var typeIcon = typeIcons[data.linkType] || '🔗';
+      var linkText = data.linkText || '—';
+      if (linkText.length > 50) linkText = linkText.substring(0, 50) + '…';
+
+      // Truncate URLs for display
+      var shortUrl = data.url;
+      if (shortUrl.length > 60) shortUrl = shortUrl.substring(0, 60) + '…';
+      var shortSource = data.source;
+      if (shortSource.length > 50) shortSource = shortSource.substring(0, 50) + '…';
+
+      const rowHtml = '<td><span class="err-status" style="background:' + badgeBg + ';">' + statusStr + '</span></td>' +
+        '<td><span title="Type: ' + (data.linkType || 'a') + '">' + typeIcon + '</span> ' + linkText + '</td>' +
+        '<td><a href="' + data.url + '" target="_blank" style="color:var(--color-red); font-weight:500; word-break:break-all; font-size:12px;" title="' + data.url + '">' + shortUrl + '</a></td>' +
+        '<td><a href="' + data.source + '" target="_blank" style="color:var(--color-blue); font-size:12px; word-break:break-all;" title="' + data.source + '">' + shortSource + '</a></td>';
+
+      tbodies.forEach(tb => {
+        var tr = document.createElement("tr");
+        tr.innerHTML = rowHtml;
+        tb.appendChild(tr);
+      });
+    }
+
+    if (data.type === 'done') {
+      eventSource.close();
+      statusEls.forEach(el => {
+        el.textContent = "✅ Crawl Complete — " + data.totalChecked + " links checked, " + data.brokenFound + " broken";
+        el.style.color = "var(--color-green)";
+        el.style.animation = "none";
+      });
+      queuedEls.forEach(el => el.textContent = "0");
+      currentUrlEls.forEach(el => el.textContent = "Done");
+    }
+
+    if (data.type === 'error') {
+      eventSource.close();
+      statusEls.forEach(el => {
+        el.textContent = `❌ Crawl Error: ${data.message}`;
+        el.style.color = "var(--color-red)";
+        el.style.animation = "none";
+      });
+    }
+  };
+
+  eventSource.onerror = () => {
+    eventSource.close();
+    statusEls.forEach(el => {
+      el.textContent = "❌ Connection lost";
+      el.style.color = "var(--color-red)";
+      el.style.animation = "none";
+    });
+  };
+}
+
+// ─── ACCESSIBILITY (AXE-CORE & WAVE DIAGNOSTICS DASHBOARD) ───
+window.a11yClassicStore = {
+  data: null,
+  filters: {
+    waveSummary: { tab: 'all', search: '', activeCard: 'errors' },
+    singleWaveSummary: { tab: 'all', search: '', activeCard: 'errors' }
+  }
+};
+
+function safeEscapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function fetchAccessibility(url) {
+  const summaryTargets = [
+    document.getElementById("waveSummary"),
+    document.getElementById("singleWaveSummary")
+  ].filter(Boolean);
+
+  try {
+    const res = await fetch(`/api/accessibility?url=${encodeURIComponent(url)}&_t=${Date.now()}`);
+    const data = await res.json();
+
+    if (data.error) {
+      summaryTargets.forEach(el => {
+        el.innerHTML = `<div style="padding:20px; background:#fef2f2; border:1px solid #fecaca; border-radius:10px; color:#b91c1c;">
+          <strong>Accessibility Scan Notice:</strong> ${safeEscapeHtml(data.error)}
+        </div>`;
+      });
+      return;
+    }
+
+    window.a11yClassicStore.data = data;
+
+    summaryTargets.forEach(el => {
+      renderWaveDashboard(el.id, data);
+    });
+
+  } catch (e) {
+    console.warn("Axe-Core error", e);
+    summaryTargets.forEach(el => {
+      el.innerHTML = `<div style="padding:20px; background:#fef2f2; border:1px solid #fecaca; border-radius:10px; color:#b91c1c;">
+        <strong>Error:</strong> Failed to fetch accessibility audit data (${safeEscapeHtml(e.message)}).
+      </div>`;
+    });
+  }
+}
+
+function renderWaveDashboard(containerId, data) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const s = data.summary || {};
+  const isDedicatedTab = containerId === "singleWaveSummary";
+  const state = window.a11yClassicStore.filters[containerId] || { tab: 'all', search: '', activeCard: 'errors' };
+
+  // Calculate score colors
+  const aimScore = typeof s.aimScore === 'number' ? s.aimScore : 0;
+  const scorePct = Math.min(100, Math.max(0, aimScore * 10));
+  let scoreTheme = "aim-pill-green";
+  let scoreGradient = "linear-gradient(90deg, #10b981, #059669)";
+  if (aimScore < 7.0) {
+    scoreTheme = "aim-pill-red";
+    scoreGradient = "linear-gradient(90deg, #ef4444, #dc2626)";
+  } else if (aimScore < 9.0) {
+    scoreTheme = "aim-pill-amber";
+    scoreGradient = "linear-gradient(90deg, #f59e0b, #d97706)";
+  }
+
+  // WAVE cards
+  const cardsHtml = `
+    <div class="wave-grid">
+      <div class="wave-item red ${state.activeCard === 'errors' ? 'active' : ''}" role="button" tabindex="0" onclick="handleWaveCardClick('${containerId}', 'errors')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleWaveCardClick('${containerId}','errors');}">
+        <span class="wave-count">❌ ${s.errors || 0}</span>
+        <div class="wave-label">Errors</div>
+        <div class="wave-sub">${s.errorNodes || s.errors || 0} element(s) affected</div>
+      </div>
+
+      <div class="wave-item red ${state.activeCard === 'contrast' ? 'active' : ''}" role="button" tabindex="0" onclick="handleWaveCardClick('${containerId}', 'contrast')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleWaveCardClick('${containerId}','contrast');}">
+        <span class="wave-count">🔴 ${s.contrastErrors || 0}</span>
+        <div class="wave-label">Contrast Errors</div>
+        <div class="wave-sub">${s.contrastErrorNodes || s.contrastErrors || 0} low-contrast element(s)</div>
+      </div>
+
+      <div class="wave-item orange ${state.activeCard === 'alerts' ? 'active' : ''}" role="button" tabindex="0" onclick="handleWaveCardClick('${containerId}', 'alerts')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleWaveCardClick('${containerId}','alerts');}">
+        <span class="wave-count">⚠️ ${s.alerts || 0}</span>
+        <div class="wave-label">Alerts</div>
+        <div class="wave-sub">${s.alertNodes || s.alerts || 0} to review</div>
+      </div>
+
+      <div class="wave-item green ${state.activeCard === 'features' ? 'active' : ''}" role="button" tabindex="0" onclick="handleWaveCardClick('${containerId}', 'features')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleWaveCardClick('${containerId}','features');}">
+        <span class="wave-count">✅ ${s.features || 0}</span>
+        <div class="wave-label">Features</div>
+        <div class="wave-sub">${s.positiveFeatures || s.features || 0} passed checks</div>
+      </div>
+
+      <div class="wave-item blue ${state.activeCard === 'structure' ? 'active' : ''}" role="button" tabindex="0" onclick="handleWaveCardClick('${containerId}', 'structure')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleWaveCardClick('${containerId}','structure');}">
+        <span class="wave-count">🏗️ ${s.structure || 0}</span>
+        <div class="wave-label">Structure</div>
+        <div class="wave-sub">${(data.domData?.headings?.length || 0)} headings, ${(data.domData?.totalLandmarks || 0)} landmarks</div>
+      </div>
+
+      <div class="wave-item purple ${state.activeCard === 'aria' ? 'active' : ''}" role="button" tabindex="0" onclick="handleWaveCardClick('${containerId}', 'aria')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleWaveCardClick('${containerId}','aria');}">
+        <span class="wave-count">🟣 ${s.aria || 0}</span>
+        <div class="wave-label">ARIA</div>
+        <div class="wave-sub">${s.aria || 0} attributes deployed</div>
+      </div>
+    </div>
+
+    <div class="aim-score">
+      <div class="aim-score-header">
+        <h4>AIM Score: ${aimScore.toFixed(1)}/10</h4>
+        <span class="aim-compliance-pill ${scoreTheme}">
+          ${safeEscapeHtml(data.complianceStatus || 'Automated Evaluation')}
+        </span>
+        <span style="font-size:13px; color:#64748b; font-weight:600;">(WCAG Health: ${data.score || 0}/100)</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width: ${scorePct}%; background: ${scoreGradient};"></div>
+      </div>
+    </div>
+  `;
+
+  if (isDedicatedTab) {
+    // In Dedicated Tab 4, render the full diagnostic explorer right below
+    container.innerHTML = cardsHtml + `
+      <div class="a11y-explorer-container" id="${containerId}_explorer">
+        ${renderWaveExplorerHtml(containerId, data, state)}
+      </div>
+    `;
+  } else {
+    // In Tab 1 (Full Audit), render cards + score + an expandable accordion for deep inspection
+    container.innerHTML = cardsHtml + `
+      <div style="margin-top:24px; text-align:center;">
+        <button type="button" class="a11y-action-btn" style="background:#f8fafc; font-weight:700; padding:10px 20px; font-size:13px;" onclick="toggleWaveAccordion('${containerId}')">
+          <span id="${containerId}_btnText">🔍 View Detailed Accessibility Findings & Heading Tree (${s.errors || 0} Rules, ${s.errorNodes || 0} Elements)</span>
+          <span id="${containerId}_toggleIcon" style="margin-left:6px;">▼</span>
+        </button>
+      </div>
+      <div id="${containerId}_drawer" style="display:none; margin-top:20px;">
+        <div class="a11y-explorer-container" id="${containerId}_explorer">
+          ${renderWaveExplorerHtml(containerId, data, state)}
+        </div>
+      </div>
+    `;
+  }
+}
+
+function renderWaveExplorerHtml(containerId, data, state) {
+  const s = data.summary || {};
+  const items = data.items || [];
+  const domData = data.domData || {};
+  const activeTab = state.tab || 'all';
+  const search = (state.search || '').toLowerCase().trim();
+
+  // Counts
+  const totalViolations = items.filter(i => i.status === 'Fail').length;
+  const contrastCount = items.filter(i => (i.category === 'Color & Contrast' || i.ruleId.includes('contrast') || i.ruleId.includes('color')) && i.status === 'Fail').length;
+  const criticalCount = items.filter(i => i.status === 'Fail' && (i.severity === 'Critical' || i.severity === 'Serious')).length;
+  const alertsCount = items.filter(i => i.status === 'Manual Review').length;
+  const passedCount = items.filter(i => i.status === 'Pass').length;
+  const headingsCount = domData.headings ? domData.headings.length : 0;
+
+  // Filter items
+  let filteredItems = [];
+  let isStructureView = activeTab === 'structure';
+
+  if (!isStructureView) {
+    if (activeTab === 'all') {
+      filteredItems = items.filter(i => i.status === 'Fail');
+    } else if (activeTab === 'contrast') {
+      filteredItems = items.filter(i => (i.category === 'Color & Contrast' || i.ruleId.includes('contrast') || i.ruleId.includes('color')) && i.status === 'Fail');
+    } else if (activeTab === 'critical') {
+      filteredItems = items.filter(i => i.status === 'Fail' && (i.severity === 'Critical' || i.severity === 'Serious'));
+    } else if (activeTab === 'alerts') {
+      filteredItems = items.filter(i => i.status === 'Manual Review');
+    } else if (activeTab === 'features') {
+      filteredItems = items.filter(i => i.status === 'Pass');
+    } else if (activeTab === 'aria') {
+      filteredItems = items.filter(i => i.category === 'ARIA' || i.ruleId.includes('aria'));
+    }
+
+    if (search) {
+      filteredItems = filteredItems.filter(i => {
+        const text = `${i.issue} ${i.description} ${i.ruleId} ${i.element} ${i.wcag} ${i.recommendation}`.toLowerCase();
+        return text.includes(search);
+      });
+    }
+  }
+
+  // Toolbar HTML
+  const toolbarHtml = `
+    <div class="a11y-toolbar">
+      <div class="a11y-pills-row">
+        <button type="button" class="a11y-filter-pill ${activeTab === 'all' ? 'active' : ''}" onclick="switchWaveFilter('${containerId}', 'all')">
+          <span>All Violations</span>
+          <span class="pill-badge">${totalViolations}</span>
+        </button>
+        <button type="button" class="a11y-filter-pill ${activeTab === 'contrast' ? 'active' : ''}" onclick="switchWaveFilter('${containerId}', 'contrast')">
+          <span>Contrast Errors</span>
+          <span class="pill-badge">${contrastCount}</span>
+        </button>
+        <button type="button" class="a11y-filter-pill ${activeTab === 'critical' ? 'active' : ''}" onclick="switchWaveFilter('${containerId}', 'critical')">
+          <span>Critical &amp; Serious</span>
+          <span class="pill-badge">${criticalCount}</span>
+        </button>
+        <button type="button" class="a11y-filter-pill ${activeTab === 'alerts' ? 'active' : ''}" onclick="switchWaveFilter('${containerId}', 'alerts')">
+          <span>Alerts / Review</span>
+          <span class="pill-badge">${alertsCount}</span>
+        </button>
+        <button type="button" class="a11y-filter-pill ${activeTab === 'features' ? 'active' : ''}" onclick="switchWaveFilter('${containerId}', 'features')">
+          <span>Passed Checks</span>
+          <span class="pill-badge">${passedCount}</span>
+        </button>
+        <button type="button" class="a11y-filter-pill ${activeTab === 'structure' ? 'active' : ''}" onclick="switchWaveFilter('${containerId}', 'structure')">
+          <span>Heading Hierarchy &amp; Landmarks</span>
+          <span class="pill-badge">${headingsCount}</span>
+        </button>
+      </div>
+
+      <div class="a11y-toolbar-actions">
+        <input type="text" class="a11y-search-input" placeholder="🔍 Search by selector, rule, or tag..." value="${safeEscapeHtml(state.search || '')}" oninput="handleWaveSearchInput('${containerId}', this.value)" />
+        <button type="button" class="a11y-action-btn" onclick="exportWaveCsv('${containerId}')" title="Download CSV Report">
+          <span>📥</span> CSV Report
+        </button>
+        <button type="button" class="a11y-action-btn" onclick="copyWaveSummaryReport('${containerId}')" title="Copy Summary to Clipboard">
+          <span>📋</span> Copy Summary
+        </button>
+      </div>
+    </div>
+  `;
+
+  let contentHtml = '';
+
+  if (isStructureView) {
+    // Render Heading Outline Tree & Landmarks Table
+    contentHtml = renderStructureOutlineHtml(domData);
+  } else {
+    // Render Violation / Passed Items
+    if (filteredItems.length === 0) {
+      contentHtml = `
+        <div style="padding:48px 20px; text-align:center; background:#ffffff; border:1px solid var(--color-border); border-radius:12px;">
+          <div style="font-size:36px; margin-bottom:8px;">🎉</div>
+          <h4 style="margin:0 0 6px 0; color:var(--color-text);">No Issues Found Under Selected Filter</h4>
+          <p style="margin:0; font-size:13px; color:#64748b;">All automated checks for this category passed without violations.</p>
+        </div>
+      `;
+    } else {
+      contentHtml = filteredItems.map((item, idx) => renderIssueCardHtml(item, idx, containerId)).join('');
+    }
+
+    // Append Manual Review QA Checklist when viewing Alerts or All
+    if (activeTab === 'alerts' || activeTab === 'all') {
+      contentHtml += renderManualReviewChecklistHtml(data.manualReviewItems || []);
+    }
+  }
+
+  return toolbarHtml + `<div id="${containerId}_content_area">${contentHtml}</div>`;
+}
+
+function renderIssueCardHtml(item, idx, containerId) {
+  const cardId = `${containerId}_card_${idx}`;
+  const sev = (item.severity || 'Moderate').toLowerCase();
+  let badgeClass = 'a11y-badge-moderate';
+  if (sev === 'critical') badgeClass = 'a11y-badge-critical';
+  else if (sev === 'serious') badgeClass = 'a11y-badge-serious';
+  else if (sev === 'minor') badgeClass = 'a11y-badge-minor';
+  if (item.status === 'Pass') badgeClass = 'a11y-badge-pass';
+  if (item.status === 'Manual Review') badgeClass = 'a11y-badge-review';
+
+  const occurrences = item.occurrences || (item.nodes ? item.nodes.length : 1);
+  const nodes = item.nodes || [];
+
+  const nodesHtml = nodes.length > 0 ? `
+    <div class="a11y-nodes-title">
+      <span>Failing Elements (${nodes.length})</span>
+      <span style="font-size:11px; font-weight:normal; color:#64748b;">Click selector to copy</span>
+    </div>
+    ${nodes.map((node, nIdx) => `
+      <div class="a11y-node-item">
+        <div class="a11y-node-selector">
+          <span>🎯 <strong>Selector:</strong> ${safeEscapeHtml(node.target || 'N/A')}</span>
+          <button type="button" class="a11y-node-copy-btn" onclick="copyA11yText(this, '${safeEscapeHtml(node.target || '')}')">Copy Selector</button>
+        </div>
+        ${node.html ? `<div class="a11y-node-html">${safeEscapeHtml(node.html)}</div>` : ''}
+        ${node.summary ? `<div class="a11y-node-summary"><strong>Diagnosis:</strong> ${safeEscapeHtml(node.summary)}</div>` : ''}
+      </div>
+    `).join('')}
+  ` : '';
+
+  return `
+    <div class="a11y-card ${idx < 3 ? 'open' : ''}" id="${cardId}">
+      <div class="a11y-card-header" onclick="toggleA11yCard('${cardId}')" role="button" tabindex="0">
+        <div class="a11y-card-title-group">
+          <span class="a11y-badge ${badgeClass}">${safeEscapeHtml(item.status === 'Pass' ? 'PASS' : item.severity || 'ISSUE')}</span>
+          <span class="a11y-wcag-tag">${safeEscapeHtml(item.category || 'General')}</span>
+          <span class="a11y-wcag-tag">${safeEscapeHtml(item.wcag || 'WCAG 2.1')}</span>
+          <h4 class="a11y-card-title">${safeEscapeHtml(item.issue || item.ruleId)}</h4>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <span style="font-size:12px; font-weight:600; color:#64748b; white-space:nowrap;">
+            ${occurrences} element${occurrences > 1 ? 's' : ''}
+          </span>
+          <span class="a11y-card-arrow" style="font-size:12px; color:#94a3b8; transition:transform 0.2s;">▼</span>
+        </div>
+      </div>
+      <div class="a11y-card-body">
+        <div class="a11y-callout-grid">
+          <div class="a11y-callout a11y-callout-why">
+            <h5>Why It Matters</h5>
+            <p style="margin:0;">${safeEscapeHtml(item.whyItMatters || item.description)}</p>
+          </div>
+          <div class="a11y-callout a11y-callout-how">
+            <h5>Remediation Guide</h5>
+            <p style="margin:0;">${safeEscapeHtml(item.recommendation || 'Follow WCAG guidelines to fix element.')}</p>
+          </div>
+        </div>
+        ${nodesHtml}
+        ${item.helpUrl ? `
+          <div style="margin-top:14px; text-align:right;">
+            <a href="${safeEscapeHtml(item.helpUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:12px; font-weight:600; color:#2563eb; text-decoration:none;">
+              Learn more in official Axe / WCAG spec &rarr;
+            </a>
+          </div>
+        ` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function renderStructureOutlineHtml(domData) {
+  const headings = domData.headings || [];
+  const headingIssues = domData.headingIssues || [];
+  const landmarks = domData.landmarks || {};
+
+  const issuesHtml = headingIssues.length > 0 ? `
+    <div style="margin-bottom:20px;">
+      <h5 style="margin:0 0 10px 0; font-size:13px; text-transform:uppercase; color:#64748b; letter-spacing:0.04em;">Heading Hierarchy Alerts (${headingIssues.length})</h5>
+      ${headingIssues.map(issue => `
+        <div class="a11y-alert-banner" style="${issue.type === 'info' ? 'background:#eff6ff; border-color:#bfdbfe; color:#1e40af;' : ''}">
+          <span style="font-size:16px;">${issue.type === 'info' ? 'ℹ️' : '⚠️'}</span>
+          <div>
+            <strong>${safeEscapeHtml(issue.title)}:</strong> ${safeEscapeHtml(issue.message)}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  ` : `
+    <div class="a11y-alert-banner" style="background:#f0fdf4; border-color:#bbf7d0; color:#15803d; margin-bottom:20px;">
+      <span>✅</span> <strong>Clean Heading Hierarchy:</strong> Document has a valid H1 and follows sequential heading order without skipped levels.
+    </div>
+  `;
+
+  const landmarksHtml = `
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:12px; margin-bottom:24px;">
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; text-align:center;">
+        <div style="font-size:20px; font-weight:700; color:#0f172a;">${landmarks.header || 0}</div>
+        <div style="font-size:12px; color:#64748b; font-weight:600;">&lt;header&gt; Banner</div>
+      </div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; text-align:center;">
+        <div style="font-size:20px; font-weight:700; color:#0f172a;">${landmarks.nav || 0}</div>
+        <div style="font-size:12px; color:#64748b; font-weight:600;">&lt;nav&gt; Navigation</div>
+      </div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; text-align:center;">
+        <div style="font-size:20px; font-weight:700; color:#0f172a;">${landmarks.main || 0}</div>
+        <div style="font-size:12px; color:#64748b; font-weight:600;">&lt;main&gt; Content</div>
+      </div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; text-align:center;">
+        <div style="font-size:20px; font-weight:700; color:#0f172a;">${landmarks.footer || 0}</div>
+        <div style="font-size:12px; color:#64748b; font-weight:600;">&lt;footer&gt; Contentinfo</div>
+      </div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; text-align:center;">
+        <div style="font-size:20px; font-weight:700; color:#0f172a;">${landmarks.aside || 0}</div>
+        <div style="font-size:12px; color:#64748b; font-weight:600;">&lt;aside&gt; Sidebar</div>
+      </div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; text-align:center;">
+        <div style="font-size:20px; font-weight:700; color:#0f172a;">${landmarks.lists || 0}</div>
+        <div style="font-size:12px; color:#64748b; font-weight:600;">&lt;ul&gt; / &lt;ol&gt; Lists</div>
+      </div>
+    </div>
+  `;
+
+  const treeHtml = headings.length > 0 ? `
+    <div class="a11y-heading-tree">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid #f1f5f9; padding-bottom:10px;">
+        <h5 style="margin:0; font-size:13px; font-weight:700; color:var(--color-text);">Document Heading Tree (${headings.length} Headings)</h5>
+        <span style="font-size:11px; color:#64748b;">Lang: <strong>${safeEscapeHtml(domData.lang || 'N/A')}</strong></span>
+      </div>
+      ${headings.map(h => {
+        const indent = Math.min(100, Math.max(0, (h.level - 1) * 24));
+        return `
+          <div class="a11y-heading-item" style="padding-left: ${indent + 8}px;">
+            <span class="a11y-heading-tag a11y-tag-${h.tag}">${h.tag.toUpperCase()}</span>
+            <span style="font-weight:600; color:${h.isEmpty ? '#ef4444' : 'var(--color-text)'};">
+              ${safeEscapeHtml(h.text)}
+              ${h.isEmpty ? ' <span style="font-size:11px; font-weight:normal; color:#ef4444;">(Empty Heading)</span>' : ''}
+            </span>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  ` : `
+    <div style="padding:32px; text-align:center; background:#ffffff; border:1px solid var(--color-border); border-radius:12px;">
+      <p style="margin:0; color:#64748b;">No heading tags (H1-H6) detected on this page.</p>
+    </div>
+  `;
+
+  return `
+    <div style="background:#ffffff; border:1px solid var(--color-border); border-radius:12px; padding:24px;">
+      <h4 style="margin:0 0 16px 0; font-size:16px; color:var(--color-text);">Document Outline &amp; Landmark Structure</h4>
+      ${landmarksHtml}
+      ${issuesHtml}
+      ${treeHtml}
+    </div>
+  `;
+}
+
+function renderManualReviewChecklistHtml(manualItems) {
+  const items = manualItems && manualItems.length > 0 ? manualItems : [
+    {
+      title: "Audio & Video Captions & Transcripts Accuracy",
+      wcag: "1.2.2 Captions (Prerecorded) / 1.2.3 Audio Description",
+      level: "A / AA",
+      category: "Media",
+      description: "Automated scanners verify tag existence, but human QA review is required to verify that captions are accurate, synchronous, and include sound effects.",
+      testMethod: "Play each video and verify that closed captions faithfully transcribe dialogue and sound effects."
+    },
+    {
+      title: "Keyboard Tab Flow & Focus Traps",
+      wcag: "2.1.1 Keyboard / 2.1.2 No Keyboard Trap",
+      level: "A",
+      category: "Keyboard",
+      description: "Ensure focus indicator moves intuitively (top-to-bottom, left-to-right) and that modals trap and release focus properly without getting stuck.",
+      testMethod: "Unplug your mouse and navigate the full page using only Tab, Shift+Tab, Enter, and Spacebar."
+    },
+    {
+      title: "Meaningful Alternative Text Context",
+      wcag: "1.1.1 Non-text Content",
+      level: "A",
+      category: "Images",
+      description: "Automated checks confirm alt attributes exist, but human QA judgment is needed to ensure the text accurately describes the image's context and meaning.",
+      testMethod: "Review key images to verify alt text conveys genuine informative intent rather than generic filenames."
+    },
+    {
+      title: "Color as Sole Meaning / Differentiator",
+      wcag: "1.4.1 Use of Color",
+      level: "A",
+      category: "Color & Contrast",
+      description: "Ensure required form fields, error messages, and chart trends are communicated with text labels or icons, not color alone.",
+      testMethod: "View the page in grayscale to confirm all cues remain perceptible."
+    }
+  ];
+
+  return `
+    <div style="margin-top:24px; background:#fffdf5; border:1px solid #fef08a; border-radius:12px; padding:20px;">
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
+        <span style="font-size:20px;">📋</span>
+        <h4 style="margin:0; font-size:15px; color:#854d0e;">Manual QA Review Checklist (Items Requiring Human Testing)</h4>
+      </div>
+      <p style="font-size:13px; color:#713f12; margin:0 0 16px 0; line-height:1.5;">
+        Automated scanners evaluate approximately 30% to 50% of WCAG success criteria. A passing automated score must be supplemented with manual assistive technology verification.
+      </p>
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:14px;">
+        ${items.map(item => `
+          <div style="background:#ffffff; border:1px solid #fde047; border-radius:8px; padding:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+              <strong style="font-size:13px; color:#0f172a;">${safeEscapeHtml(item.title)}</strong>
+              <span class="a11y-wcag-tag" style="background:#fef9c3; border-color:#fef08a; color:#854d0e;">${safeEscapeHtml(item.level || 'A')}</span>
+            </div>
+            <p style="font-size:12px; color:#475569; margin:0 0 8px 0; line-height:1.4;">${safeEscapeHtml(item.description)}</p>
+            <div style="font-size:11px; background:#f8fafc; border-radius:4px; padding:6px 8px; color:#334155;">
+              <strong>QA Method:</strong> ${safeEscapeHtml(item.testMethod || 'Inspect with assistive tools.')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function handleWaveCardClick(containerId, categoryKey) {
+  const store = window.a11yClassicStore;
+  if (!store || !store.data) return;
+
+  const state = store.filters[containerId] || { tab: 'all', search: '', activeCard: 'errors' };
+  state.activeCard = categoryKey;
+
+  if (categoryKey === 'errors') state.tab = 'all';
+  else if (categoryKey === 'contrast') state.tab = 'contrast';
+  else if (categoryKey === 'alerts') state.tab = 'alerts';
+  else if (categoryKey === 'features') state.tab = 'features';
+  else if (categoryKey === 'structure') state.tab = 'structure';
+  else if (categoryKey === 'aria') state.tab = 'aria';
+
+  store.filters[containerId] = state;
+
+  // If in Tab 1 and drawer is collapsed, open it automatically
+  const drawer = document.getElementById(`${containerId}_drawer`);
+  if (drawer && drawer.style.display === 'none') {
+    drawer.style.display = 'block';
+    const btnText = document.getElementById(`${containerId}_btnText`);
+    const toggleIcon = document.getElementById(`${containerId}_toggleIcon`);
+    if (btnText) btnText.textContent = 'Hide Detailed Accessibility Findings';
+    if (toggleIcon) toggleIcon.textContent = '▲';
+  }
+
+  renderWaveDashboard(containerId, store.data);
+
+  // Smooth scroll to explorer
+  const explorer = document.getElementById(`${containerId}_explorer`);
+  if (explorer) {
+    explorer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function switchWaveFilter(containerId, tabKey) {
+  const store = window.a11yClassicStore;
+  if (!store || !store.data) return;
+
+  const state = store.filters[containerId] || { tab: 'all', search: '', activeCard: 'errors' };
+  state.tab = tabKey;
+  store.filters[containerId] = state;
+
+  renderWaveDashboard(containerId, store.data);
+}
+
+function handleWaveSearchInput(containerId, query) {
+  const store = window.a11yClassicStore;
+  if (!store || !store.data) return;
+
+  const state = store.filters[containerId] || { tab: 'all', search: '', activeCard: 'errors' };
+  state.search = query;
+  store.filters[containerId] = state;
+
+  const contentArea = document.getElementById(`${containerId}_content_area`);
+  if (contentArea) {
+    const tempHtml = renderWaveExplorerHtml(containerId, store.data, state);
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(tempHtml, 'text/html');
+    const newContent = doc.getElementById(`${containerId}_content_area`);
+    if (newContent) {
+      contentArea.innerHTML = newContent.innerHTML;
+    }
+  }
+}
+
+function toggleWaveAccordion(containerId) {
+  const drawer = document.getElementById(`${containerId}_drawer`);
+  const btnText = document.getElementById(`${containerId}_btnText`);
+  const toggleIcon = document.getElementById(`${containerId}_toggleIcon`);
+  if (!drawer) return;
+
+  const isHidden = drawer.style.display === 'none';
+  drawer.style.display = isHidden ? 'block' : 'none';
+  if (btnText) {
+    const s = window.a11yClassicStore.data?.summary || {};
+    btnText.textContent = isHidden ? 'Hide Detailed Accessibility Findings' : `🔍 View Detailed Accessibility Findings & Heading Tree (${s.errors || 0} Rules, ${s.errorNodes || 0} Elements)`;
+  }
+  if (toggleIcon) {
+    toggleIcon.textContent = isHidden ? '▲' : '▼';
+  }
+}
+
+function toggleA11yCard(cardId) {
+  const card = document.getElementById(cardId);
+  if (!card) return;
+  card.classList.toggle('open');
+}
+
+function copyA11yText(btn, text) {
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = 'Copied!';
+    btn.style.background = '#dcfce7';
+    btn.style.color = '#15803d';
+    setTimeout(() => {
+      btn.textContent = orig;
+      btn.style.background = '';
+      btn.style.color = '';
+    }, 1500);
+  }).catch(() => {
+    prompt('Copy to clipboard: Ctrl+C, Enter', text);
+  });
+}
+
+function exportWaveCsv(containerId) {
+  const data = window.a11yClassicStore?.data;
+  if (!data || !data.items) {
+    alert('No accessibility data available to export.');
+    return;
+  }
+
+  const items = data.items;
+  const headers = ['Rule ID', 'Issue Title', 'Severity', 'Status', 'WCAG Criterion', 'Category', 'Occurrences', 'Target Selector', 'Why It Matters', 'Remediation'];
+  
+  const rows = items.map(i => [
+    `"${(i.ruleId || '').replace(/"/g, '""')}"`,
+    `"${(i.issue || '').replace(/"/g, '""')}"`,
+    `"${(i.severity || '').replace(/"/g, '""')}"`,
+    `"${(i.status || '').replace(/"/g, '""')}"`,
+    `"${(i.wcag || '').replace(/"/g, '""')}"`,
+    `"${(i.category || '').replace(/"/g, '""')}"`,
+    i.occurrences || (i.nodes ? i.nodes.length : 1),
+    `"${(i.element || '').replace(/"/g, '""')}"`,
+    `"${(i.whyItMatters || '').replace(/"/g, '""')}"`,
+    `"${(i.recommendation || '').replace(/"/g, '""')}"`
+  ]);
+
+  const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement('a');
+  link.setAttribute('href', encodedUri);
+  link.setAttribute('download', `accessibility-audit-${(new URL(data.url).hostname || 'report')}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function copyWaveSummaryReport(containerId) {
+  const data = window.a11yClassicStore?.data;
+  if (!data) return;
+
+  const s = data.summary || {};
+  const violations = (data.items || []).filter(i => i.status === 'Fail');
+
+  let reportText = `SiteAuditor 360 - Automated Accessibility Audit Report\n`;
+  reportText += `Target URL: ${data.url}\n`;
+  reportText += `Date: ${new Date(data.timestamp).toLocaleString()}\n`;
+  reportText += `AIM Score: ${s.aimScore}/10 (WCAG Compliance Score: ${data.score}/100)\n`;
+  reportText += `Compliance Status: ${data.complianceStatus}\n\n`;
+  reportText += `Summary Findings:\n`;
+  reportText += `- Errors: ${s.errors} distinct rules (${s.errorNodes || s.errors} affected elements)\n`;
+  reportText += `- Contrast Errors: ${s.contrastErrors} rules (${s.contrastErrorNodes || s.contrastErrors} affected elements)\n`;
+  reportText += `- Alerts (Manual Review): ${s.alerts} rules (${s.alertNodes || s.alerts} elements)\n`;
+  reportText += `- Passing Features: ${s.features} checks\n`;
+  reportText += `- Structural Elements: ${s.structure} (Headings & Landmarks)\n`;
+  reportText += `- ARIA Attributes: ${s.aria} deployed\n\n`;
+
+  if (violations.length > 0) {
+    reportText += `Top Violations Detected:\n`;
+    violations.slice(0, 15).forEach((v, idx) => {
+      reportText += `${idx + 1}. [${v.severity.toUpperCase()}] ${v.issue} (${v.wcag})\n`;
+      reportText += `   Fix: ${v.recommendation}\n`;
+      if (v.element && v.element !== 'N/A') reportText += `   Selector: ${v.element}\n`;
+    });
+  }
+
+  navigator.clipboard.writeText(reportText).then(() => {
+    alert('Accessibility Summary copied to clipboard!');
+  }).catch(() => {
+    prompt('Copy report:', reportText);
+  });
+}
+
+// ─── W3C VALIDATION ───
+async function runW3C(url) {
+  const statusTexts = [document.getElementById("w3cStatusText"), document.getElementById("singleW3cStatusText")].filter(Boolean);
+  const statusBadges = [document.getElementById("w3cStatusBadge"), document.getElementById("singleW3cStatusBadge")].filter(Boolean);
+  const totalEls = [document.getElementById("w3cCountTotal"), document.getElementById("singleW3cCountTotal")].filter(Boolean);
+  const errorEls = [document.getElementById("w3cCountErrors"), document.getElementById("singleW3cCountErrors")].filter(Boolean);
+  const warningEls = [document.getElementById("w3cCountWarnings"), document.getElementById("singleW3cCountWarnings")].filter(Boolean);
+  const issueContainers = [document.getElementById("w3cIssues"), document.getElementById("singleW3cIssues")].filter(Boolean);
+
+  try {
+    const res = await fetch(`/api/w3c?url=${encodeURIComponent(url)}&_t=${Date.now()}`);
+    const data = await res.json();
+    
+    statusTexts.forEach(el => {
+      el.textContent = "✅ Scan Complete";
+      el.style.color = "var(--color-green)";
+    });
+    statusBadges.forEach(el => {
+      el.textContent = "✅ Complete";
+      el.className = "status-badge complete";
+    });
+
+    if (data.error) {
+      issueContainers.forEach(el => {
+        el.innerHTML = `<p style='padding:16px; color:red;'>${data.error}</p>`;
+      });
+      return;
+    }
+
+    // Update Counts
+    totalEls.forEach(el => el.textContent = data.summary.total);
+    errorEls.forEach(el => el.textContent = data.summary.errors);
+    warningEls.forEach(el => el.textContent = data.summary.warnings);
+
+    // Issues
+    let issuesHtml = "";
+    if (data.issues.length === 0) {
+      issuesHtml = "<p style='color:var(--color-green); font-weight:500; padding: 20px;'>No validation issues found! 🎉</p>";
+    } else {
+      data.issues.forEach((i, index) => {
+        const typeLabel = i.type === 'error' ? 'ERROR' : 'WARNING';
+        issuesHtml += `
+          <div class="w3c-card w3c-item-${i.type}">
+            <h4 style="color: ${i.type === 'error' ? '#dc2626' : '#d97706'}">#${index + 1} &mdash; ${typeLabel}</h4>
+            <p>${i.message}</p>
+            <small style="color:#94a3b8; display:block; margin-top:4px;">Line: ${i.line}</small>
+            ${i.extract ? `<pre>${i.extract.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</pre>` : ''}
+          </div>
+        `;
+      });
+    }
+
+    issueContainers.forEach(el => {
+      el.innerHTML = issuesHtml;
+    });
+
+    // Automatically open the accordion in classic view if issues found
+    const w3cBlock = document.getElementById("w3cBlock");
+    if (w3cBlock && data.summary.total > 0) {
+      w3cBlock.classList.add("open");
+    }
+
+  } catch(e) {
+    console.error("W3C error", e);
+    statusTexts.forEach(el => {
+      el.textContent = "❌ Validation Failed";
+      el.style.color = "var(--color-red)";
+    });
+    statusBadges.forEach(el => {
+      el.textContent = "❌ Failed";
+      el.className = "status-badge";
+    });
+    issueContainers.forEach(el => {
+      el.innerHTML = "<p style='color:var(--color-red); padding:16px;'>Could not connect to W3C API.</p>";
+    });
+  }
+}
+
+// ─── SECURITY SCAN (SSE STREAMING) ───
+let securityEventSource = null;
+
+function startSecurityScan(url) {
+  if (securityEventSource) securityEventSource.close();
+  securityEventSource = new EventSource("/api/security?url=" + encodeURIComponent(url));
+
+  const scoreTexts = [document.getElementById("securityScoreText"), document.getElementById("singleSecurityScoreText")].filter(Boolean);
+  const statusEls = [document.getElementById("securityStatusText"), document.getElementById("singleSecurityStatusText")].filter(Boolean);
+  const tbodies = [document.getElementById("securityTableBody"), document.getElementById("singleSecurityTableBody")].filter(Boolean);
+  const empties = [document.getElementById("securityEmptyState"), document.getElementById("singleSecurityEmptyState")].filter(Boolean);
+
+  securityEventSource.onmessage = function(e) {
+    const data = JSON.parse(e.data);
+
+    if (data.type === 'status') {
+      statusEls.forEach(el => el.textContent = data.message);
+    }
+
+    if (data.type === 'finding') {
+      empties.forEach(el => el.style.display = "none");
+
+      let color = "#2563eb"; // Info/Low
+      if (data.severity === "Critical") color = "#dc2626";
+      else if (data.severity === "High") color = "#ea580c";
+      else if (data.severity === "Medium") color = "#d97706";
+
+      const rowHtml = `
+        <td><span style="color:white; background:${color}; padding:3px 8px; border-radius:4px; font-size:12px; font-weight:bold;">${data.severity}</span></td>
+        <td style="font-weight:500;">${data.name}</td>
+        <td style="font-size:13px; color:var(--color-text-secondary);">${data.details}</td>
+      `;
+
+      tbodies.forEach(tb => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = rowHtml;
+        tb.appendChild(tr);
+      });
+
+      scoreTexts.forEach(el => el.textContent = data.currentScore + "/100");
+    }
+
+    if (data.type === 'done') {
+      securityEventSource.close();
+      statusEls.forEach(el => {
+        el.textContent = "✅ Scan Complete.";
+        el.style.color = "var(--color-green)";
+      });
+      
+      let finalScore = data.score;
+      scoreTexts.forEach(el => {
+        el.textContent = finalScore + "/100";
+        if (finalScore >= 90) el.style.color = "var(--color-green)";
+        else if (finalScore >= 50) el.style.color = "var(--color-orange)";
+        else el.style.color = "var(--color-red)";
+      });
+
+      if (data.findings.length === 0) {
+        empties.forEach(el => {
+          el.textContent = "No vulnerabilities found! 🎉";
+          el.style.display = "block";
+        });
+      }
+    }
+
+    if (data.type === 'error') {
+      securityEventSource.close();
+      statusEls.forEach(el => {
+        el.textContent = "❌ Error: " + data.message;
+        el.style.color = "var(--color-red)";
+      });
+    }
+  };
+
+  securityEventSource.onerror = function() {
+    securityEventSource.close();
+    statusEls.forEach(el => {
+      el.textContent = "❌ Connection lost.";
+      el.style.color = "var(--color-red)";
+    });
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DEDICATED SINGLE-TOOL RUNNERS FOR TABS 2 - 6
+// ═══════════════════════════════════════════════════════════════
+
+async function runSinglePagespeed() {
+  let url = document.getElementById("pagespeedUrlInput")?.value.trim();
+  if (!url) {
+    alert("Please enter a website URL to audit PageSpeed.");
+    return;
+  }
+  if (!/^https?:\/\//i.test(url)) {
+    url = "https://" + url;
+    document.getElementById("pagespeedUrlInput").value = url;
+  }
+  syncGlobalUrl(url);
+
+  const loader = document.getElementById("pagespeedLoader");
+  const results = document.getElementById("pagespeedResults");
+  const btn = document.getElementById("pagespeedRunBtn");
+
+  if (loader) loader.classList.remove("hidden");
+  if (results) results.classList.add("hidden");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Analyzing...";
+  }
+
+  resetPanel("mobile");
+  resetPanel("desktop");
+
+  const mobileStatus = document.getElementById("singleMobileStatus");
+  const desktopStatus = document.getElementById("singleDesktopStatus");
+  if (mobileStatus) { mobileStatus.textContent = "⏳ Scanning..."; mobileStatus.style.color = "var(--color-blue)"; }
+  if (desktopStatus) { desktopStatus.textContent = "⏳ Waiting..."; desktopStatus.style.color = "var(--color-blue)"; }
+
+  try {
+    await Promise.allSettled([
+      fetchPageSpeedForPanel(url, "mobile"),
+      fetchPageSpeedForPanel(url, "desktop")
+    ]);
+  } finally {
+    if (loader) loader.classList.add("hidden");
+    if (results) results.classList.remove("hidden");
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Analyze PageSpeed";
+    }
+  }
+}
+
+function runSingleDeadlinks() {
+  let url = document.getElementById("deadlinksUrlInput")?.value.trim();
+  if (!url) {
+    alert("Please enter a website URL to crawl links.");
+    return;
+  }
+  if (!/^https?:\/\//i.test(url)) {
+    url = "https://" + url;
+    document.getElementById("deadlinksUrlInput").value = url;
+  }
+  syncGlobalUrl(url);
+
+  const depthSelect = document.getElementById("singleCrawlDepth");
+  if (depthSelect) {
+    const classicDepth = document.getElementById("crawlDepth");
+    if (classicDepth) classicDepth.value = depthSelect.value;
+  }
+
+  const results = document.getElementById("deadlinksResults");
+  if (results) results.classList.remove("hidden");
+
+  // Reset crawler UI
+  const singleTbody = document.getElementById("singleCrawlerTableBody");
+  if (singleTbody) singleTbody.innerHTML = "";
+  const singleEmpty = document.getElementById("singleCrawlerEmptyState");
+  if (singleEmpty) singleEmpty.style.display = "block";
+  const singleCrawled = document.getElementById("singleCrawledCount");
+  if (singleCrawled) singleCrawled.textContent = "0";
+  const singleQueued = document.getElementById("singleQueuedCount");
+  if (singleQueued) singleQueued.textContent = "0";
+  const singleBroken = document.getElementById("singleBrokenCount");
+  if (singleBroken) singleBroken.textContent = "0";
+  const singleStatus = document.getElementById("singleCrawlerStatusText");
+  if (singleStatus) {
+    singleStatus.textContent = "🕷️ Crawling in progress...";
+    singleStatus.style.color = "var(--color-blue)";
+    singleStatus.style.animation = "pulse 1.5s infinite";
+  }
+
+  // Also reset classic crawler UI if present
+  const classicTbody = document.getElementById("crawlerTableBody");
+  if (classicTbody) classicTbody.innerHTML = "";
+  const classicEmpty = document.getElementById("crawlerEmptyState");
+  if (classicEmpty) classicEmpty.style.display = "block";
+  const crawledCount = document.getElementById("crawledCount");
+  if (crawledCount) crawledCount.textContent = "0";
+  const queuedCount = document.getElementById("queuedCount");
+  if (queuedCount) queuedCount.textContent = "0";
+  const brokenCount = document.getElementById("brokenCount");
+  if (brokenCount) brokenCount.textContent = "0";
+  const classicStatus = document.getElementById("crawlerStatusText");
+  if (classicStatus) {
+    classicStatus.textContent = "🕷️ Crawling in progress...";
+    classicStatus.style.color = "var(--color-blue)";
+    classicStatus.style.animation = "pulse 1.5s infinite";
+  }
+
+  startCrawler(url);
+}
+
+async function runSingleA11yClassic() {
+  let url = document.getElementById("a11yClassicUrlInput")?.value.trim();
+  if (!url) {
+    alert("Please enter a website URL to audit accessibility.");
+    return;
+  }
+  if (!/^https?:\/\//i.test(url)) {
+    url = "https://" + url;
+    document.getElementById("a11yClassicUrlInput").value = url;
+  }
+  syncGlobalUrl(url);
+
+  const loader = document.getElementById("a11yClassicLoader");
+  const results = document.getElementById("a11yClassicResults");
+  const btn = document.getElementById("a11yClassicRunBtn");
+
+  if (loader) loader.classList.remove("hidden");
+  if (results) results.classList.add("hidden");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Auditing...";
+  }
+
+  try {
+    await fetchAccessibility(url);
+  } finally {
+    if (loader) loader.classList.add("hidden");
+    if (results) results.classList.remove("hidden");
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Analyze Accessibility";
+    }
+  }
+}
+
+async function runSingleW3c() {
+  let url = document.getElementById("w3cUrlInput")?.value.trim();
+  if (!url) {
+    alert("Please enter a website URL to validate HTML markup.");
+    return;
+  }
+  if (!/^https?:\/\//i.test(url)) {
+    url = "https://" + url;
+    document.getElementById("w3cUrlInput").value = url;
+  }
+  syncGlobalUrl(url);
+
+  const loader = document.getElementById("w3cLoader");
+  const results = document.getElementById("w3cResults");
+  const btn = document.getElementById("w3cRunBtn");
+
+  if (loader) loader.classList.remove("hidden");
+  if (results) results.classList.add("hidden");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Validating...";
+  }
+
+  try {
+    await runW3C(url);
+  } finally {
+    if (loader) loader.classList.add("hidden");
+    if (results) results.classList.remove("hidden");
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Validate Markup";
+    }
+  }
+}
+
+function filterSingleW3c(type, el) {
+  document.querySelectorAll('#singleW3cFilterAll, #singleW3cFilterError, #singleW3cFilterInfo').forEach(label => label.classList.remove('active'));
+  if (el) el.classList.add('active');
+
+  const cards = document.querySelectorAll('#singleW3cIssues .w3c-card');
+  cards.forEach(card => {
+    if (type === 'all') {
+      card.classList.remove('hidden');
+    } else {
+      if (card.classList.contains(`w3c-item-${type}`)) {
+        card.classList.remove('hidden');
+      } else {
+        card.classList.add('hidden');
+      }
+    }
+  });
+}
+
+function runSingleSecurity() {
+  let url = document.getElementById("securityUrlInput")?.value.trim();
+  if (!url) {
+    alert("Please enter a website URL to scan security.");
+    return;
+  }
+  if (!/^https?:\/\//i.test(url)) {
+    url = "https://" + url;
+    document.getElementById("securityUrlInput").value = url;
+  }
+  syncGlobalUrl(url);
+
+  const results = document.getElementById("securityResults");
+  if (results) results.classList.remove("hidden");
+
+  // Reset single security UI
+  const singleScore = document.getElementById("singleSecurityScoreText");
+  if (singleScore) {
+    singleScore.textContent = "⏳ Scanning...";
+    singleScore.style.color = "var(--color-primary)";
+  }
+  const singleStatus = document.getElementById("singleSecurityStatusText");
+  if (singleStatus) {
+    singleStatus.textContent = "Connecting to security services...";
+    singleStatus.style.color = "var(--color-text-secondary)";
+  }
+  const singleTbody = document.getElementById("singleSecurityTableBody");
+  if (singleTbody) singleTbody.innerHTML = "";
+  const singleEmpty = document.getElementById("singleSecurityEmptyState");
+  if (singleEmpty) {
+    singleEmpty.style.display = "block";
+    singleEmpty.textContent = "Waiting for results...";
+  }
+
+  // Also reset classic security UI
+  const classicScore = document.getElementById("securityScoreText");
+  if (classicScore) {
+    classicScore.textContent = "⏳ Scanning...";
+    classicScore.style.color = "var(--color-primary)";
+  }
+  const classicStatus = document.getElementById("securityStatusText");
+  if (classicStatus) {
+    classicStatus.textContent = "Connecting to security services...";
+    classicStatus.style.color = "var(--color-text-secondary)";
+  }
+  const classicTbody = document.getElementById("securityTableBody");
+  if (classicTbody) classicTbody.innerHTML = "";
+  const classicEmpty = document.getElementById("securityEmptyState");
+  if (classicEmpty) {
+    classicEmpty.style.display = "block";
+    classicEmpty.textContent = "Waiting for results...";
+  }
+
+  startSecurityScan(url);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ACCESSIBILITY TESTING 2 CONTROLLER (SKYNET & WCAG 2.2 ENGINE)
+// ═══════════════════════════════════════════════════════════════
+
+let currentA11y2Report = null;
+let activeA11y2Category = "All";
+
+const tabConfig = {
+  classic: { tabId: "tabClassic", viewId: "classicAuditContainer", inputId: "urlInput" },
+  pagespeed: { tabId: "tabPagespeed", viewId: "pagespeedView", inputId: "pagespeedUrlInput" },
+  deadlinks: { tabId: "tabDeadlinks", viewId: "deadlinksView", inputId: "deadlinksUrlInput" },
+  a11yClassic: { tabId: "tabA11yClassic", viewId: "a11yClassicView", inputId: "a11yClassicUrlInput" },
+  w3c: { tabId: "tabW3c", viewId: "w3cView", inputId: "w3cUrlInput" },
+  security: { tabId: "tabSecurity", viewId: "securityView", inputId: "securityUrlInput" },
+  a11y2: { tabId: "tabA11y2", viewId: "a11y2View", inputId: "a11y2UrlInput" },
+  secHeaders: { tabId: "tabSecHeaders", viewId: "secHeadersView", inputId: "secHeadersUrlInput" },
+  seo: { tabId: "tabSeo", viewId: "seoView", inputId: "singleSeoUrl" },
+  imageExtractor: { tabId: "tabImageExtractor", viewId: "imageExtractorView", inputId: "ieTargetUrl" },
+  seoComparator: { tabId: "tabSeoComparator", viewId: "seoComparatorView", inputId: "urlInput" },
+  testcaseGen: { tabId: "tabTestcaseGen", viewId: "testcaseGenView", inputId: "urlInput" }
+};
+
+function switchMainTab(tabName) {
+  const currentTab = tabConfig[tabName] ? tabName : "classic";
+
+  // Capture existing URL from any input
+  let activeUrl = "";
+  Object.values(tabConfig).forEach(cfg => {
+    const el = document.getElementById(cfg.inputId);
+    if (el && el.value.trim() && el.value.trim() !== "https://example.com") {
+      activeUrl = activeUrl || el.value.trim();
+    }
+  });
+
+  // Deactivate all 8 tabs and hide all 8 views
+  Object.values(tabConfig).forEach(cfg => {
+    const tabEl = document.getElementById(cfg.tabId);
+    const viewEl = document.getElementById(cfg.viewId);
+    if (tabEl) {
+      tabEl.classList.remove("active");
+      tabEl.setAttribute("aria-selected", "false");
+    }
+    if (viewEl) {
+      viewEl.classList.add("hidden");
+    }
+  });
+
+  // Activate target tab and view
+  const target = tabConfig[currentTab];
+  const activeTabEl = document.getElementById(target.tabId);
+  const activeViewEl = document.getElementById(target.viewId);
+  const targetInputEl = document.getElementById(target.inputId);
+
+  if (activeTabEl) {
+    activeTabEl.classList.add("active");
+    activeTabEl.setAttribute("aria-selected", "true");
+  }
+  if (activeViewEl) {
+    activeViewEl.classList.remove("hidden");
+  }
+
+  // Populate active URL if empty or placeholder
+  if (activeUrl && targetInputEl && (!targetInputEl.value.trim() || targetInputEl.value.trim() === "https://example.com")) {
+    targetInputEl.value = activeUrl;
+  }
+
+  // Trigger iframe height adjustment if switching to embedded modules
+  if (currentTab === "seoComparator" || currentTab === "testcaseGen") {
+    if (typeof syncAllIframesHeight === "function") {
+      syncAllIframesHeight();
+      setTimeout(syncAllIframesHeight, 300);
+      setTimeout(syncAllIframesHeight, 800);
+    }
+  }
+}
+
+async function runAccessibilityTest2() {
+  let url = document.getElementById("a11y2UrlInput").value.trim();
+  if (!url) {
+    alert("Please enter a website URL to test.");
+    return;
+  }
+
+  if (!/^https?:\/\//i.test(url)) {
+    url = "https://" + url;
+    document.getElementById("a11y2UrlInput").value = url;
+  }
+  syncGlobalUrl(url);
+
+  // Reset UI components
+  const loader = document.getElementById("a11y2Loader");
+  const results = document.getElementById("a11y2Results");
+  const errorBanner = document.getElementById("a11y2Error");
+  const runBtn = document.getElementById("a11y2RunBtn");
+
+  loader.classList.remove("hidden");
+  results.classList.add("hidden");
+  errorBanner.classList.add("hidden");
+  runBtn.disabled = true;
+  runBtn.textContent = "Scanning...";
+
+  // Progressive Step Simulation
+  const setStepState = (stepId, state) => {
+    const el = document.getElementById(stepId);
+    if (!el) return;
+    el.className = `progress-step ${state}`;
+    const icon = el.querySelector(".step-icon");
+    if (state === "done") icon.textContent = "✔";
+    else if (state === "active") icon.textContent = "⏳";
+    else icon.textContent = "○";
+  };
+
+  setStepState("step1", "done");
+  setStepState("step2", "active");
+  setStepState("step3", "pending");
+  setStepState("step4", "pending");
+  setStepState("step5", "pending");
+
+  const progressTimer1 = setTimeout(() => {
+    setStepState("step2", "done");
+    setStepState("step3", "active");
+  }, 600);
+
+  const progressTimer2 = setTimeout(() => {
+    setStepState("step3", "done");
+    setStepState("step4", "active");
+  }, 1200);
+
+  const progressTimer3 = setTimeout(() => {
+    setStepState("step4", "done");
+    setStepState("step5", "active");
+  }, 1800);
+
+  try {
+    const response = await fetch(`/api/accessibility2/scan?url=${encodeURIComponent(url)}&_t=${Date.now()}`);
+    clearTimeout(progressTimer1);
+    clearTimeout(progressTimer2);
+    clearTimeout(progressTimer3);
+
+    // Fast-complete remaining steps
+    setStepState("step2", "done");
+    setStepState("step3", "done");
+    setStepState("step4", "done");
+    setStepState("step5", "done");
+
+    if (!response.ok) {
+      let errMsg = `Scan failed with status ${response.status}`;
+      try {
+        const errJson = await response.json();
+        errMsg = errJson.error || errMsg;
+      } catch (_) {}
+      throw new Error(errMsg);
+    }
+
+    const data = await response.json();
+    currentA11y2Report = data;
+    renderA11y2Report(data);
+
+    loader.classList.add("hidden");
+    results.classList.remove("hidden");
+
+  } catch (err) {
+    loader.classList.add("hidden");
+    errorBanner.classList.remove("hidden");
+    document.getElementById("a11y2ErrorMsg").textContent = err.message || "An unexpected error occurred.";
+    console.error("A11y2 Scan Error:", err);
+  } finally {
+    runBtn.disabled = false;
+    runBtn.textContent = "Run Accessibility Test";
+  }
+}
+
+function renderA11y2Report(report) {
+  // Action bar metadata
+  document.getElementById("a11y2ScannedUrl").textContent = report.url;
+  document.getElementById("a11y2ScanTimestamp").textContent = new Date(report.timestamp).toLocaleString();
+
+  // Score circular meter & badge
+  const score = report.score || 0;
+  const scoreValueEl = document.getElementById("a11y2ScoreValue");
+  const scoreCircleEl = document.getElementById("a11y2ScoreCircle");
+  const badgeEl = document.getElementById("a11y2ComplianceBadge");
+
+  scoreValueEl.textContent = score;
+
+  // Circle circumference for r=50 is 2 * PI * 50 = ~314.159
+  const circumference = 314.159;
+  const offset = circumference - (score / 100) * circumference;
+  scoreCircleEl.style.strokeDasharray = `${circumference} ${circumference}`;
+  scoreCircleEl.style.strokeDashoffset = offset;
+
+  let scoreTheme = "red";
+  if (score >= 90) scoreTheme = "green";
+  else if (score >= 70) scoreTheme = "amber";
+
+  scoreCircleEl.setAttribute("data-theme", scoreTheme);
+  scoreValueEl.setAttribute("data-theme", scoreTheme);
+
+  badgeEl.textContent = report.complianceStatus || "Status Available";
+  badgeEl.className = `compliance-badge badge-${scoreTheme}`;
+
+  // Counter cards
+  const s = report.summary || {};
+  document.getElementById("a11y2TotalChecks").textContent = s.totalChecks || 0;
+  document.getElementById("a11y2PassedChecks").textContent = s.passed || 0;
+  document.getElementById("a11y2FailedChecks").textContent = s.failed || 0;
+  document.getElementById("a11y2Warnings").textContent = s.warnings || 0;
+  document.getElementById("a11y2ManualReview").textContent = s.manualReview || 0;
+
+  // Category filter pills
+  renderA11y2CategoryPills(report.categories || {});
+
+  // Manual Review Checklist
+  renderA11y2ManualCards(report.manualReviewItems || []);
+
+  // Filter and populate table
+  activeA11y2Category = "All";
+  applyA11y2Filters();
+}
+
+function renderA11y2CategoryPills(categories) {
+  const container = document.getElementById("a11y2CategoryPills");
+  container.innerHTML = "";
+
+  // "All" category pill
+  const allCount = currentA11y2Report.items ? currentA11y2Report.items.length : 0;
+  const allPill = document.createElement("button");
+  allPill.className = `category-pill ${activeA11y2Category === 'All' ? 'active' : ''}`;
+  allPill.innerHTML = `<span>All Categories</span> <span class="count-badge">${allCount}</span>`;
+  allPill.onclick = () => selectA11y2Category("All", allPill);
+  container.appendChild(allPill);
+
+  // Category icons mapping
+  const categoryIcons = {
+    "Images": "🖼️",
+    "Links": "🔗",
+    "Buttons": "🔘",
+    "Forms": "📝",
+    "Headings": "📑",
+    "ARIA": "🟣",
+    "Color & Contrast": "🎨",
+    "Keyboard": "⌨️",
+    "Structure": "🏗️",
+    "Tables": "📊",
+    "Media": "🎬",
+    "Other": "⚙️"
+  };
+
+  Object.entries(categories).forEach(([cat, data]) => {
+    if (data.total === 0) return; // Skip empty categories
+    const pill = document.createElement("button");
+    pill.className = `category-pill ${activeA11y2Category === cat ? 'active' : ''}`;
+    const icon = categoryIcons[cat] || "🏷️";
+    const failBadge = data.failed > 0 ? `<span class="count-badge fail">${data.failed} fails</span>` : `<span class="count-badge pass">✔ pass</span>`;
+    pill.innerHTML = `<span>${icon} ${cat}</span> ${failBadge}`;
+    pill.onclick = () => selectA11y2Category(cat, pill);
+    container.appendChild(pill);
+  });
+}
+
+function selectA11y2Category(cat, pillEl) {
+  activeA11y2Category = cat;
+  document.querySelectorAll("#a11y2CategoryPills .category-pill").forEach(p => p.classList.remove("active"));
+  if (pillEl) pillEl.classList.add("active");
+  applyA11y2Filters();
+}
+
+function applyA11y2Filters() {
+  if (!currentA11y2Report || !currentA11y2Report.items) return;
+
+  const statusFilter = document.getElementById("a11y2StatusFilter").value;
+  const severityFilter = document.getElementById("a11y2SeverityFilter").value;
+  const searchText = (document.getElementById("a11y2TableSearch").value || "").toLowerCase().trim();
+
+  const tbody = document.getElementById("a11y2TableBody");
+  const emptyEl = document.getElementById("a11y2EmptyTable");
+  tbody.innerHTML = "";
+
+  const filtered = currentA11y2Report.items.filter(item => {
+    // Category match
+    if (activeA11y2Category !== "All" && item.category !== activeA11y2Category) {
+      return false;
+    }
+    // Status match
+    if (statusFilter !== "all" && item.status !== statusFilter) {
+      return false;
+    }
+    // Severity match
+    if (severityFilter !== "all" && item.severity !== severityFilter) {
+      return false;
+    }
+    // Keyword search match
+    if (searchText) {
+      const matchIssue = (item.issue || "").toLowerCase().includes(searchText);
+      const matchDesc = (item.description || "").toLowerCase().includes(searchText);
+      const matchElement = (item.element || "").toLowerCase().includes(searchText);
+      const matchWcag = (item.wcag || "").toLowerCase().includes(searchText);
+      if (!matchIssue && !matchDesc && !matchElement && !matchWcag) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    emptyEl.classList.remove("hidden");
+    return;
+  }
+  emptyEl.classList.add("hidden");
+
+  filtered.forEach(item => {
+    const tr = document.createElement("tr");
+
+    // Status styling
+    let statusClass = "status-tag-pass";
+    if (item.status === "Fail") statusClass = "status-tag-fail";
+    else if (item.status === "Manual Review") statusClass = "status-tag-manual";
+    else if (item.status === "Warning") statusClass = "status-tag-warning";
+
+    // Severity styling
+    let sevClass = "sev-minor";
+    if (item.severity === "Critical") sevClass = "sev-critical";
+    else if (item.severity === "Serious") sevClass = "sev-serious";
+    else if (item.severity === "Moderate") sevClass = "sev-moderate";
+
+    const escapeHtml = (s) => (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const shortSelector = item.element && item.element.length > 35 ? item.element.substring(0, 35) + "..." : (item.element || "—");
+
+    tr.innerHTML = `
+      <td>
+        <div class="table-issue-name">${escapeHtml(item.issue)}</div>
+        <small class="table-category-tag">${escapeHtml(item.category)}</small>
+      </td>
+      <td><span class="status-tag ${statusClass}">${escapeHtml(item.status)}</span></td>
+      <td><span class="sev-tag ${sevClass}">${escapeHtml(item.severity)}</span></td>
+      <td>
+        <div style="font-weight:600; font-size:12px;">${escapeHtml(item.wcag)}</div>
+        <span class="wcag-level-badge">Level ${escapeHtml(item.level)}</span>
+      </td>
+      <td><span class="disability-pill">${escapeHtml(item.disability)}</span></td>
+      <td><div class="table-desc">${escapeHtml(item.description)}</div></td>
+      <td><code class="element-code" title="${escapeHtml(item.element)}">${escapeHtml(shortSelector)}</code></td>
+      <td>
+        <button class="btn-inspect-issue" onclick="openA11y2Modal('${item.id}')">View Details</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function renderA11y2ManualCards(cards) {
+  const container = document.getElementById("a11y2ManualCards");
+  container.innerHTML = "";
+
+  cards.forEach((card, idx) => {
+    const div = document.createElement("div");
+    div.className = "manual-check-card";
+    div.innerHTML = `
+      <div class="card-head">
+        <h5>#${idx + 1} &mdash; ${card.title}</h5>
+        <span class="manual-wcag-badge">${card.wcag}</span>
+      </div>
+      <p class="card-desc">${card.description}</p>
+      <div class="card-method">
+        <strong>How to Test:</strong> ${card.testMethod}
+      </div>
+      <div class="card-meta">
+        <span>Impacts: <strong>${card.disability}</strong></span> &bull; 
+        <span>Level: <strong>${card.level}</strong></span>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+// ─── MODAL CONTROLLER ───
+let a11y2LastFocusedEl = null;
+
+function openA11y2Modal(itemId) {
+  if (!currentA11y2Report || !currentA11y2Report.items) return;
+  const item = currentA11y2Report.items.find(i => i.id === itemId);
+  if (!item) return;
+
+  a11y2LastFocusedEl = document.activeElement;
+
+  document.getElementById("modalIssueTitle").textContent = item.issue;
+
+  const isFail = item.status === "Fail";
+  const badgesContainer = document.getElementById("modalBadges");
+  badgesContainer.innerHTML = `
+    <span class="status-tag ${isFail ? 'status-tag-fail' : 'status-tag-manual'}">${escapeHtml(item.status)}</span>
+    <span class="sev-tag sev-${(item.severity || 'minor').toLowerCase()}">${escapeHtml(item.severity)}</span>
+    <span class="wcag-level-badge">Level ${escapeHtml(item.level)}</span>
+  `;
+
+  document.getElementById("modalDescription").textContent = item.description;
+  document.getElementById("modalWhyItMatters").textContent = item.whyItMatters;
+  document.getElementById("modalWcag").textContent = item.wcag;
+  document.getElementById("modalLevel").textContent = `Level ${item.level}`;
+  document.getElementById("modalDisability").textContent = item.disability;
+  document.getElementById("modalOccurrences").textContent = `${item.occurrences || 1} instance(s)`;
+
+  // Selector
+  const selectorEl = document.getElementById("modalSelector");
+  if (item.element && item.element !== "N/A") {
+    document.getElementById("modalSelectorSection").classList.remove("hidden");
+    selectorEl.textContent = item.element;
+  } else {
+    document.getElementById("modalSelectorSection").classList.add("hidden");
+  }
+
+  // HTML Snippet
+  const htmlSec = document.getElementById("modalHtmlSection");
+  if (item.htmlSnippet) {
+    htmlSec.classList.remove("hidden");
+    document.getElementById("modalHtmlSnippet").textContent = item.htmlSnippet;
+  } else {
+    htmlSec.classList.add("hidden");
+  }
+
+  // Recommendation
+  document.getElementById("modalRecommendation").textContent = item.recommendation;
+
+  // Help URL
+  const helpEl = document.getElementById("modalHelpLink");
+  if (item.helpUrl) {
+    helpEl.href = item.helpUrl;
+    helpEl.style.display = "inline-block";
+  } else {
+    helpEl.style.display = "none";
+  }
+
+  const backdrop = document.getElementById("a11y2ModalBackdrop");
+  backdrop.classList.remove("hidden");
+
+  // Focus modal close button for screen readers & keyboard navigation
+  setTimeout(() => {
+    const closeBtn = backdrop.querySelector(".modal-close-btn");
+    if (closeBtn) closeBtn.focus();
+  }, 50);
+}
+
+function closeA11y2Modal(e) {
+  if (e && e.target !== e.currentTarget && !e.target.classList.contains("modal-close-btn") && !e.target.closest(".modal-close-btn") && !e.target.closest(".btn-secondary")) return;
+  const backdrop = document.getElementById("a11y2ModalBackdrop");
+  backdrop.classList.add("hidden");
+
+  if (a11y2LastFocusedEl && typeof a11y2LastFocusedEl.focus === "function") {
+    a11y2LastFocusedEl.focus();
+  }
+}
+
+function copyModalSelector() {
+  const code = document.getElementById("modalSelector").textContent;
+  if (!code) return;
+  navigator.clipboard.writeText(code).then(() => {
+    const btn = document.querySelector(".btn-copy-code");
+    const orig = btn.textContent;
+    btn.textContent = "Copied! ✔";
+    btn.style.background = "var(--color-green)";
+    btn.style.color = "#ffffff";
+    setTimeout(() => {
+      btn.textContent = orig;
+      btn.style.background = "";
+      btn.style.color = "";
+    }, 1800);
+  });
+}
+
+// ─── PDF REPORT DOWNLOAD ───
+async function downloadAccessibilityReportPdf() {
+  if (!currentA11y2Report) {
+    alert("No active report available to download.");
+    return;
+  }
+
+  const btn = document.getElementById("a11y2DownloadPdfBtn");
+  const origText = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner" style="width:14px;height:14px;display:inline-block;margin-right:6px;"></span> Generating PDF...`;
+
+  try {
+    const response = await fetch("/api/accessibility2/report-pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(currentA11y2Report)
+    });
+
+    if (!response.ok) {
+      throw new Error("Failed to generate PDF on server. Fallback to print.");
+    }
+
+    const blob = await response.blob();
+    const downloadUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = downloadUrl;
+    let hostname = "website";
+    try { hostname = new URL(currentA11y2Report.url).hostname; } catch (_) {}
+    a.download = `Accessibility-Report-${hostname}-${Date.now()}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(downloadUrl);
+  } catch (err) {
+    console.warn("PDF API download failed, falling back to window.print():", err);
+    window.print();
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = origText;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SECURITY HEADERS CONTROLLER (SECURITYHEADERS.COM / SCOTT HELME)
+// ═══════════════════════════════════════════════════════════════
+
+let currentSecHeadersReport = null;
+
+async function runSecurityHeadersScan() {
+  let url = document.getElementById("secHeadersUrlInput").value.trim();
+  if (!url) {
+    alert("Please enter a website URL to scan.");
+    return;
+  }
+
+  if (!/^https?:\/\//i.test(url)) {
+    url = "https://" + url;
+    document.getElementById("secHeadersUrlInput").value = url;
+  }
+  syncGlobalUrl(url);
+
+  const hideResults = document.getElementById("secHideResults")?.checked || false;
+  const followRedirects = document.getElementById("secFollowRedirects")?.checked ?? true;
+
+  const loader = document.getElementById("secHeadersLoader");
+  const results = document.getElementById("secHeadersResults");
+  const errorBanner = document.getElementById("secHeadersError");
+  const runBtn = document.getElementById("secHeadersRunBtn");
+
+  loader.classList.remove("hidden");
+  results.classList.add("hidden");
+  errorBanner.classList.add("hidden");
+  runBtn.disabled = true;
+  runBtn.textContent = "Scanning...";
+
+  try {
+    const queryParams = new URLSearchParams({
+      url: url,
+      followRedirects: String(followRedirects),
+      hideResults: String(hideResults)
+    });
+
+    const response = await fetch(`/api/security-headers/scan?${queryParams.toString()}`);
+    if (!response.ok) {
+      const errJson = await response.json().catch(() => ({}));
+      throw new Error(errJson.error || `Server responded with HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    currentSecHeadersReport = data;
+    renderSecurityHeadersReport(data);
+
+    loader.classList.add("hidden");
+    results.classList.remove("hidden");
+
+    // Scroll smoothly to results
+    results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    console.error("Security headers scan failed:", err);
+    loader.classList.add("hidden");
+    errorBanner.classList.remove("hidden");
+    document.getElementById("secErrorTitle").textContent = "Security Headers Scan Failed";
+    document.getElementById("secErrorMsg").textContent = err.message || "An unexpected error occurred.";
+  } finally {
+    runBtn.disabled = false;
+    runBtn.textContent = "Scan";
+  }
+}
+
+function renderSecurityHeadersReport(report) {
+  // 1. Meta pills
+  document.getElementById("secScannedUrlPill").textContent = report.url;
+  document.getElementById("secScannedTimePill").textContent = report.reportTime;
+
+  // 2. Summary Panel
+  const badgeEl = document.getElementById("secGradeBadge");
+  badgeEl.textContent = report.grade;
+  badgeEl.className = "sec-grade-badge " + `grade-${report.grade.toLowerCase().replace('+', 'plus')}`;
+
+  const siteLink = document.getElementById("secReportSiteLink");
+  siteLink.href = report.url;
+  siteLink.textContent = report.url;
+
+  document.getElementById("secReportIp").textContent = report.ipAddress || "N/A";
+  document.getElementById("secReportTimestamp").textContent = report.reportTime;
+
+  // Header badges (the 6 pills)
+  const badgesContainer = document.getElementById("secSummaryBadgesList");
+  badgesContainer.innerHTML = (report.summaryBadges || []).map(b => {
+    return `<span class="sec-badge-pill ${b.status}">${escapeSecHtml(b.name)}</span>`;
+  }).join("");
+
+  // Advanced assessment text
+  document.getElementById("secAdvancedText").textContent = report.advancedSummary;
+
+  // 3. Missing Headers Panel
+  const missingContainer = document.getElementById("secMissingHeadersContainer");
+  if (!report.missingHeaders || report.missingHeaders.length === 0) {
+    missingContainer.innerHTML = `<p class="sec-all-present-msg">All 6 core security headers are properly implemented! 🎉</p>`;
+  } else {
+    missingContainer.innerHTML = report.missingHeaders.map(m => `
+      <div class="sec-missing-card">
+        <div class="sec-missing-title">${escapeSecHtml(m.name || m.headerName)}</div>
+        <p class="sec-missing-desc">${escapeSecHtml(m.description || m.missingText)}</p>
+      </div>
+    `).join("");
+  }
+
+  // 4. Raw Headers Table
+  const rawBody = document.getElementById("secRawHeadersBody");
+  rawBody.innerHTML = (report.rawHeaders || []).map(h => `
+    <tr>
+      <td class="sec-raw-key ${h.type}">${escapeSecHtml(h.name)}</td>
+      <td class="sec-raw-val">${escapeSecHtml(h.value)}</td>
+    </tr>
+  `).join("");
+
+  // 5. Upcoming Headers
+  const upcomingContainer = document.getElementById("secUpcomingHeadersContainer");
+  upcomingContainer.innerHTML = (report.upcomingHeaders || []).map(u => `
+    <div class="sec-upcoming-item">
+      <div class="sec-upcoming-name">${escapeSecHtml(u.name)}</div>
+      <p class="sec-upcoming-desc">${escapeSecHtml(u.description)}</p>
+    </div>
+  `).join("");
+
+  // 6. Additional Information
+  const additionalContainer = document.getElementById("secAdditionalInfoContainer");
+  additionalContainer.innerHTML = (report.additionalInfo || []).map(a => `
+    <div class="sec-info-card ${a.type}">
+      <div class="sec-info-title">${escapeSecHtml(a.name)}</div>
+      <p class="sec-info-text">${escapeSecHtml(a.text)}</p>
+    </div>
+  `).join("");
+}
+
+function escapeSecHtml(str) {
+  if (!str) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function copyRawHeaders() {
+  if (!currentSecHeadersReport || !currentSecHeadersReport.rawHeaders) {
+    alert("No raw headers to copy.");
+    return;
+  }
+
+  const rawText = currentSecHeadersReport.rawHeaders
+    .map(h => `${h.name}: ${h.value}`)
+    .join("\n");
+
+  navigator.clipboard.writeText(rawText).then(() => {
+    const btn = document.querySelector(".btn-copy-raw-headers");
+    if (btn) {
+      const orig = btn.innerHTML;
+      btn.innerHTML = "Copied! ✔";
+      setTimeout(() => { btn.innerHTML = orig; }, 2000);
+    }
+  }).catch(() => {
+    alert("Failed to copy headers to clipboard.");
+  });
+}
+
+async function downloadSecurityHeadersPdf() {
+  if (!currentSecHeadersReport) {
+    alert("Please run a security headers scan first.");
+    return;
+  }
+
+  const btn = document.getElementById("secDownloadPdfBtn");
+  const origText = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner" style="width:14px;height:14px;display:inline-block;border-width:2px;vertical-align:middle;margin-right:6px;"></span> Generating PDF...`;
+
+  try {
+    const response = await fetch("/api/security-headers/report-pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(currentSecHeadersReport)
+    });
+
+    if (!response.ok) {
+      throw new Error("Failed to generate PDF on server. Fallback to print.");
+    }
+
+    const blob = await response.blob();
+    const downloadUrl = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = downloadUrl;
+    let hostname = "website";
+    try { hostname = new URL(currentSecHeadersReport.url).hostname; } catch (_) {}
+    a.download = `Security-Headers-Report-${hostname}-${Date.now()}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(downloadUrl);
+  } catch (err) {
+    console.warn("Security headers PDF download failed, falling back to window.print():", err);
+    window.print();
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = origText;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TECHNICAL SEO AUDIT CONTROLLER
+// ═══════════════════════════════════════════════════════════════
+async function runSingleSeo() {
+  let url = document.getElementById("singleSeoUrl").value.trim();
+  if (!url) {
+    alert("Please enter a website URL to audit for SEO.");
+    return;
+  }
+
+  if (!/^https?:\/\//i.test(url)) {
+    url = "https://" + url;
+    document.getElementById("singleSeoUrl").value = url;
+  }
+  syncGlobalUrl(url);
+
+  const loader = document.getElementById("seoLoading");
+  const results = document.getElementById("seoResults");
+  const runBtn = document.getElementById("btnRunSeo");
+
+  if (loader) loader.classList.remove("hidden");
+  if (results) results.classList.add("hidden");
+  if (runBtn) {
+    runBtn.disabled = true;
+    runBtn.innerHTML = "<span>Auditing Technical SEO...</span>";
+  }
+
+  try {
+    const res = await fetch(`/api/seo/scan?url=${encodeURIComponent(url)}`);
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to complete SEO audit.");
+    }
+
+    renderSeoResults(data);
+    if (results) results.classList.remove("hidden");
+  } catch (err) {
+    alert("SEO Audit Error: " + err.message);
+  } finally {
+    if (loader) loader.classList.add("hidden");
+    if (runBtn) {
+      runBtn.disabled = false;
+      runBtn.innerHTML = '<span>Run SEO Audit</span><svg class="btn-arrow" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
+    }
+  }
+}
+
+function switchSeoSubTab(subTabName) {
+  const tabs = ['summary', 'headers', 'images', 'links', 'social', 'tools', 'audit'];
+  tabs.forEach(name => {
+    const btn = document.getElementById(`btnSeoSub${name.charAt(0).toUpperCase() + name.slice(1)}`);
+    const view = document.getElementById(`seoSubView_${name}`);
+    if (btn) {
+      if (name === subTabName) btn.classList.add('active');
+      else btn.classList.remove('active');
+    }
+    if (view) {
+      if (name === subTabName) view.classList.remove('hidden');
+      else view.classList.add('hidden');
+    }
+  });
+}
+
+function renderSeoResults(data) {
+  // Always activate SUMMARY subtab initially
+  switchSeoSubTab('summary');
+
+  // Update Issues Count Badge on sub-tabs
+  const subIssuesCount = document.getElementById('seoSubIssuesCount');
+  if (subIssuesCount) subIssuesCount.textContent = data.summary.issuesCount;
+
+  // ─── 1. SUMMARY SUB-TAB (Screenshots 1, 2, 3) ───
+  // Title
+  const sumTitle = document.getElementById('seoSumTitle');
+  const sumTitleLen = document.getElementById('seoSumTitleLen');
+  if (sumTitle) sumTitle.textContent = data.meta.title.content || '(Missing Title)';
+  if (sumTitleLen) {
+    const len = data.meta.title.length;
+    sumTitleLen.textContent = `${len} characters`;
+    sumTitleLen.className = 'seo-field-len' + (len >= 30 && len <= 65 ? '' : (len === 0 ? ' danger' : ' warning'));
+  }
+
+  // Description
+  const sumDesc = document.getElementById('seoSumDesc');
+  const sumDescLen = document.getElementById('seoSumDescLen');
+  if (sumDesc) sumDesc.textContent = data.meta.description.content || '(Missing Meta Description)';
+  if (sumDescLen) {
+    const len = data.meta.description.length;
+    sumDescLen.textContent = `${len} characters`;
+    sumDescLen.className = 'seo-field-len' + (len >= 70 && len <= 165 ? '' : (len === 0 ? ' danger' : ' warning'));
+  }
+
+  // Keywords
+  const sumKeywords = document.getElementById('seoSumKeywords');
+  const sumKeywordsCount = document.getElementById('seoSumKeywordsCount');
+  if (sumKeywords) sumKeywords.textContent = data.meta.keywords?.raw || '(None declared)';
+  if (sumKeywordsCount) sumKeywordsCount.textContent = `${data.meta.keywords?.count || 0} values`;
+
+  // URL & Canonical
+  const sumUrl = document.getElementById('seoSumUrl');
+  if (sumUrl) { sumUrl.textContent = data.url; sumUrl.href = data.url; }
+  const sumCanon = document.getElementById('seoSumCanonical');
+  if (sumCanon) {
+    sumCanon.textContent = data.meta.canonical?.href || '(None designated)';
+    sumCanon.href = data.meta.canonical?.href || '#';
+  }
+
+  // Robots Tag
+  const sumRobots = document.getElementById('seoSumRobots');
+  if (sumRobots) sumRobots.textContent = data.meta.robots?.tagDisplay || 'INDEX, FOLLOW';
+
+  // Author & Publisher & Lang
+  const sumAuthor = document.getElementById('seoSumAuthor');
+  if (sumAuthor) sumAuthor.textContent = data.meta.author || '(None declared)';
+  const sumPublisher = document.getElementById('seoSumPublisher');
+  if (sumPublisher) {
+    sumPublisher.textContent = data.meta.publisher || '(None declared)';
+    sumPublisher.href = data.meta.publisher || '#';
+  }
+  const sumLang = document.getElementById('seoSumLang');
+  if (sumLang) sumLang.textContent = data.meta.lang || '(None declared)';
+
+  // Headings & Assets Table Grid (Screenshot 1)
+  const gH1 = document.getElementById('seoGridH1'); if (gH1) gH1.textContent = data.headings.h1Count;
+  const gH2 = document.getElementById('seoGridH2'); if (gH2) gH2.textContent = data.headings.h2Count;
+  const gH3 = document.getElementById('seoGridH3'); if (gH3) gH3.textContent = data.headings.h3Count;
+  const gH4 = document.getElementById('seoGridH4'); if (gH4) gH4.textContent = data.headings.h4Count;
+  const gH5 = document.getElementById('seoGridH5'); if (gH5) gH5.textContent = data.headings.h5Count;
+  const gH6 = document.getElementById('seoGridH6'); if (gH6) gH6.textContent = data.headings.h6Count;
+  const gImg = document.getElementById('seoGridImages'); if (gImg) gImg.textContent = data.images.total;
+  const gLnk = document.getElementById('seoGridLinks'); if (gLnk) gLnk.textContent = data.links.total;
+
+  // Bottom Links (Screenshot 1)
+  const robotsLink = document.getElementById('seoRobotsLink');
+  if (robotsLink) robotsLink.href = data.meta.robotsUrl || '#';
+  const sitemapLink = document.getElementById('seoSitemapLink');
+  if (sitemapLink) sitemapLink.href = data.meta.sitemapUrl || '#';
+
+  // ALL LINKS (Screenshot 2)
+  const allLinksList = document.getElementById('seoAllLinksList');
+  if (allLinksList) {
+    if (!data.allLinks || data.allLinks.length === 0) {
+      allLinksList.innerHTML = '<div style="font-size:12px; color:var(--color-text-secondary);">No &lt;link&gt; tags detected.</div>';
+    } else {
+      allLinksList.innerHTML = data.allLinks.map(l => `
+        <div class="seo-code-item">
+          <span class="seo-code-key">${escapeHtml(l.rel)} :</span>
+          <a href="${escapeHtml(l.href)}" target="_blank" rel="noopener noreferrer" class="seo-code-val">🔗 ${escapeHtml(l.href)}</a>
+        </div>
+      `).join('');
+    }
+  }
+
+  // ALL METAS (Screenshots 2 & 3)
+  const allMetasList = document.getElementById('seoAllMetasList');
+  if (allMetasList) {
+    if (!data.allMetas || data.allMetas.length === 0) {
+      allMetasList.innerHTML = '<div style="font-size:12px; color:var(--color-text-secondary);">No &lt;meta&gt; tags detected.</div>';
+    } else {
+      allMetasList.innerHTML = data.allMetas.map(m => `
+        <div class="seo-code-item">
+          <span class="seo-code-key">${escapeHtml(m.key)} :</span>
+          <span class="seo-code-val text-val">${escapeHtml(m.content)}</span>
+        </div>
+      `).join('');
+    }
+  }
+
+  // ALL SCRIPTS (Screenshot 3)
+  const allScriptsList = document.getElementById('seoAllScriptsList');
+  if (allScriptsList) {
+    if (!data.allScripts || data.allScripts.length === 0) {
+      allScriptsList.innerHTML = '<div style="font-size:12px; color:var(--color-text-secondary);">No external &lt;script&gt; tags detected.</div>';
+    } else {
+      allScriptsList.innerHTML = data.allScripts.map(s => `
+        <div class="seo-code-item">
+          <span class="seo-code-key">${escapeHtml(s.type)} :</span>
+          <a href="${escapeHtml(s.src)}" target="_blank" rel="noopener noreferrer" class="seo-code-val">🌐 ${escapeHtml(s.src)}</a>
+        </div>
+      `).join('');
+    }
+  }
+
+  // XFN / Rel attr. (Screenshot 3)
+  const xfnList = document.getElementById('seoXfnList');
+  if (xfnList) {
+    if (!data.xfnLinks || data.xfnLinks.length === 0) {
+      xfnList.innerHTML = '<div style="font-size:12px; color:var(--color-text-secondary);">No hyperlinks with rel attribute detected.</div>';
+    } else {
+      xfnList.innerHTML = data.xfnLinks.map(x => `
+        <div class="seo-code-item">
+          <span class="seo-code-key">${escapeHtml(x.rel)} :</span>
+          <a href="${escapeHtml(x.href || '#')}" target="_blank" rel="noopener noreferrer" class="seo-code-val">${escapeHtml(x.text)}</a>
+        </div>
+      `).join('');
+    }
+  }
+
+  // ─── 2. HEADERS SUB-TAB ───
+  const h1H = document.getElementById('seoH1CountHead'); if (h1H) h1H.textContent = data.headings.h1Count;
+  const h2H = document.getElementById('seoH2CountHead'); if (h2H) h2H.textContent = data.headings.h2Count;
+  const h3H = document.getElementById('seoH3CountHead'); if (h3H) h3H.textContent = data.headings.h3Count;
+  const h4H = document.getElementById('seoH4CountHead'); if (h4H) h4H.textContent = data.headings.h4Count;
+  const h5H = document.getElementById('seoH5CountHead'); if (h5H) h5H.textContent = data.headings.h5Count;
+  const h6H = document.getElementById('seoH6CountHead'); if (h6H) h6H.textContent = data.headings.h6Count;
+  const hTot = document.getElementById('seoTotalHeadCount'); if (hTot) hTot.textContent = data.headings.totalHeadings;
+
+  const headingsFullTree = document.getElementById('seoHeadingsFullTree');
+  if (headingsFullTree) {
+    if (!data.headings.outline || data.headings.outline.length === 0) {
+      headingsFullTree.innerHTML = '<div style="font-size:13px; color:var(--color-text-secondary); padding:8px;">No headings (H1-H6) detected in page body.</div>';
+    } else {
+      headingsFullTree.innerHTML = data.headings.outline.map(h => `
+        <div class="heading-tree-item" style="margin-left: ${(h.level - 1) * 22}px;">
+          <span class="heading-tag-badge ${h.tag}">${h.tag.toUpperCase()}</span>
+          <span class="heading-tree-text">${escapeHtml(h.text)}</span>
+        </div>
+      `).join('');
+    }
+  }
+
+  // ─── 3. IMAGES SUB-TAB ───
+  const imgTot = document.getElementById('seoImgStatTotal'); if (imgTot) imgTot.textContent = data.images.total;
+  const imgWAlt = document.getElementById('seoImgStatWithAlt'); if (imgWAlt) imgWAlt.textContent = data.images.withAlt;
+  const imgWoAlt = document.getElementById('seoImgStatWithoutAlt'); if (imgWoAlt) imgWoAlt.textContent = data.images.missingAlt;
+  const imgWTit = document.getElementById('seoImgStatWithTitle'); if (imgWTit) imgWTit.textContent = data.images.withTitle;
+  const imgWoTit = document.getElementById('seoImgStatWithoutTitle'); if (imgWoTit) imgWoTit.textContent = data.images.withoutTitle;
+  const imgListCnt = document.getElementById('seoImagesListCount'); if (imgListCnt) imgListCnt.textContent = data.images.list?.length || 0;
+
+  const imgTable = document.getElementById('seoImagesTableContainer');
+  if (imgTable) {
+    if (!data.images.list || data.images.list.length === 0) {
+      imgTable.innerHTML = '<div style="padding:20px; text-align:center; color:var(--color-text-secondary);">No &lt;img&gt; elements found on this page.</div>';
+    } else {
+      imgTable.innerHTML = `
+        <table class="data-table" style="width:100%; border-collapse:collapse; font-size:12px;">
+          <thead>
+            <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left;">
+              <th style="padding:8px 10px; width:60px;">Preview</th>
+              <th style="padding:8px 10px;">Image Source</th>
+              <th style="padding:8px 10px;">Alt Attribute</th>
+              <th style="padding:8px 10px;">Title Attribute</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${data.images.list.map(img => `
+              <tr style="border-bottom:1px solid #f1f5f9;">
+                <td style="padding:8px 10px;">
+                  <img src="${escapeHtml(img.src)}" alt="${escapeHtml(img.alt || '')}" style="width:40px; height:40px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0;" onerror="this.style.display='none'">
+                </td>
+                <td style="padding:8px 10px; word-break:break-all;">
+                  <a href="${escapeHtml(img.src)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb; text-decoration:none;">${escapeHtml(img.src)}</a>
+                </td>
+                <td style="padding:8px 10px;">
+                  ${img.hasAlt ? `<span style="color:#10b981; font-weight:600;">✓ ${escapeHtml(img.alt)}</span>` : '<span style="color:#dc2626; font-weight:700;">Missing ALT</span>'}
+                </td>
+                <td style="padding:8px 10px; color:var(--color-text-secondary);">
+                  ${img.hasTitle ? escapeHtml(img.title) : '<span style="color:#94a3b8;">/</span>'}
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  }
+
+  // ─── 4. LINKS SUB-TAB (Screenshot 4) ───
+  const lmTot = document.getElementById('seoLmTotal'); if (lmTot) lmTot.textContent = data.links.total;
+  const lmUniq = document.getElementById('seoLmUnique'); if (lmUniq) lmUniq.textContent = data.links.unique;
+  const lmIntUniq = document.getElementById('seoLmInternalUnique'); if (lmIntUniq) lmIntUniq.textContent = data.links.internalUnique;
+  const lmWoTitle = document.getElementById('seoLmWithoutTitle'); if (lmWoTitle) lmWoTitle.textContent = data.links.withoutTitle;
+
+  const detailedLinksList = document.getElementById('seoDetailedLinksList');
+  if (detailedLinksList) {
+    if (!data.links.list || data.links.list.length === 0) {
+      detailedLinksList.innerHTML = '<div style="font-size:13px; color:var(--color-text-secondary);">No links detected.</div>';
+    } else {
+      detailedLinksList.innerHTML = data.links.list.map(l => {
+        const isAnchor = l.href === '# (anchor)';
+        const hrefDisplay = isAnchor ? '# (anchor)' : l.href;
+        const titleDisplay = l.hasTitle ? escapeHtml(l.title) : '<span class="missing-slash">/</span>';
+        const moreOccurrences = l.occurrences > 1 ? `<div class="seo-link-occurrence">We found ${l.occurrences - 1} more occurence(s) of this link.</div>` : '';
+
+        return `
+          <div class="seo-link-card">
+            ${isAnchor ? `<div style="font-weight:700; color:#0f172a; font-size:13px;"># (anchor)</div>` : `<a href="${escapeHtml(l.href)}" target="_blank" rel="noopener noreferrer" class="seo-link-href">${escapeHtml(hrefDisplay)}</a>`}
+            <div class="seo-link-title-line">Title: ${titleDisplay}</div>
+            ${moreOccurrences}
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  // ─── 5. SOCIAL SUB-TAB (Screenshot 5) ───
+  const og = data.openGraph || {};
+  const tw = data.twitterCard || {};
+
+  const ogTypeEl = document.getElementById('seoOgType'); if (ogTypeEl) ogTypeEl.textContent = og.type || 'website';
+  const ogUrlEl = document.getElementById('seoOgUrl'); if (ogUrlEl) { ogUrlEl.textContent = og.url || data.url; ogUrlEl.href = og.url || data.url; }
+  const ogTitleEl = document.getElementById('seoOgTitle'); if (ogTitleEl) ogTitleEl.textContent = og.title || '(None)';
+  const ogDescEl = document.getElementById('seoOgDesc'); if (ogDescEl) ogDescEl.textContent = og.description || '(None)';
+  const ogSiteEl = document.getElementById('seoOgSiteName'); if (ogSiteEl) ogSiteEl.textContent = og.siteName || '(None)';
+  const ogLocaleEl = document.getElementById('seoOgLocale'); if (ogLocaleEl) ogLocaleEl.textContent = og.locale || '(None)';
+
+  const ogImgPreview = document.getElementById('seoOgImagePreview');
+  const ogImgUrl = document.getElementById('seoOgImageUrl');
+  if (og.image) {
+    if (ogImgPreview) ogImgPreview.innerHTML = `<img src="${escapeHtml(og.image)}" alt="OG Image Preview" onerror="this.outerHTML='<div class=&quot;text-muted&quot;>Image failed</div>'">`;
+    if (ogImgUrl) ogImgUrl.innerHTML = `<a href="${escapeHtml(og.image)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb;">${escapeHtml(og.image)}</a>`;
+  } else {
+    if (ogImgPreview) ogImgPreview.innerHTML = '<span class="text-muted">No Image</span>';
+    if (ogImgUrl) ogImgUrl.textContent = 'None declared';
+  }
+
+  // Twitter Card
+  const twCardEl = document.getElementById('seoTwCard'); if (twCardEl) twCardEl.textContent = tw.card || 'summary';
+  const twSiteEl = document.getElementById('seoTwSite'); if (twSiteEl) twSiteEl.textContent = tw.site || '(None)';
+  const twCreatorEl = document.getElementById('seoTwCreator'); if (twCreatorEl) twCreatorEl.textContent = tw.creator || '(None)';
+  const twTitleEl = document.getElementById('seoTwTitle'); if (twTitleEl) twTitleEl.textContent = tw.title || '(None)';
+  const twDescEl = document.getElementById('seoTwDesc'); if (twDescEl) twDescEl.textContent = tw.description || '(None)';
+
+  const twImgPreview = document.getElementById('seoTwImagePreview');
+  const twImgUrl = document.getElementById('seoTwImageUrl');
+  if (tw.image) {
+    if (twImgPreview) twImgPreview.innerHTML = `<img src="${escapeHtml(tw.image)}" alt="Twitter Card Preview" onerror="this.outerHTML='<div class=&quot;text-muted&quot;>Image failed</div>'">`;
+    if (twImgUrl) twImgUrl.innerHTML = `<a href="${escapeHtml(tw.image)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb;">${escapeHtml(tw.image)}</a>`;
+  } else {
+    if (twImgPreview) twImgPreview.innerHTML = '<span class="text-muted">No Image</span>';
+    if (twImgUrl) twImgUrl.textContent = 'None declared';
+  }
+
+  // ─── 6. TOOLS SUB-TAB ───
+  const toolsGrid = document.getElementById('seoToolsGrid');
+  if (toolsGrid && data.tools) {
+    toolsGrid.innerHTML = data.tools.map(t => `
+      <a href="${escapeHtml(t.url)}" target="_blank" rel="noopener noreferrer" class="seo-tool-card">
+        <div class="seo-tool-top">
+          <span class="seo-tool-icon">${t.icon}</span>
+          <span class="seo-tool-title">${escapeHtml(t.name)}</span>
+        </div>
+        <div class="seo-tool-desc">${escapeHtml(t.desc)}</div>
+        <div style="font-size:11px; color:#2563eb; font-weight:600; margin-top:auto;">Open Validator &rarr;</div>
+      </a>
+    `).join('');
+  }
+
+  // ─── 7. FULL AUDIT & ISSUES SUB-TAB (Preserved features) ───
+  const gradeBox = document.getElementById("seoGradeBox");
+  const gradeLetter = document.getElementById("seoGradeLetter");
+  if (gradeLetter) gradeLetter.textContent = data.grade;
+
+  const gradeClasses = { "A+": "grade-a-plus", "A": "grade-a", "B": "grade-b", "C": "grade-c", "D": "grade-d", "F": "grade-f" };
+  if (gradeBox) gradeBox.className = `sec-grade-badge ${gradeClasses[data.grade] || "grade-f"}`;
+
+  const siteUrlPill = document.getElementById("seoSiteUrlPill");
+  if (siteUrlPill) siteUrlPill.textContent = data.url;
+
+  const siteLink = document.getElementById("seoSiteUrl");
+  if (siteLink) { siteLink.textContent = data.url; siteLink.href = data.url; }
+
+  const scorePill = document.getElementById("seoScorePill");
+  if (scorePill) scorePill.textContent = `${data.score} / 100`;
+
+  const issuesPill = document.getElementById("seoIssuesPill");
+  if (issuesPill) issuesPill.textContent = `${data.summary.issuesCount} Issues`;
+
+  const passesPill = document.getElementById("seoPassesPill");
+  if (passesPill) passesPill.textContent = `${data.summary.passesCount} Passed`;
+
+  const timePill = document.getElementById("seoTimePill");
+  if (timePill) timePill.textContent = `Audited: ${new Date(data.scanTime).toLocaleTimeString()} (${data.durationMs}ms)`;
+
+  // Signals
+  const indexBadge = document.getElementById("seoIndexableBadge");
+  if (indexBadge) {
+    indexBadge.textContent = data.meta.robots.isNoIndex ? "noindex Active" : "Indexable";
+    indexBadge.className = data.meta.robots.isNoIndex ? "badge badge-fail" : "badge badge-pass";
+  }
+
+  const canonBadge = document.getElementById("seoCanonicalBadge");
+  if (canonBadge) {
+    if (data.meta.canonical.status === "valid") {
+      canonBadge.textContent = "Canonical Valid"; canonBadge.className = "badge badge-pass";
+    } else if (data.meta.canonical.status === "missing") {
+      canonBadge.textContent = "Missing Canonical"; canonBadge.className = "badge badge-warning";
+    } else {
+      canonBadge.textContent = "Canonical Error"; canonBadge.className = "badge badge-fail";
+    }
+  }
+
+  const h1Badge = document.getElementById("seoH1Badge");
+  if (h1Badge) {
+    if (data.headings.h1Count === 1) {
+      h1Badge.textContent = "Single H1 (Optimal)"; h1Badge.className = "badge badge-pass";
+    } else if (data.headings.h1Count === 0) {
+      h1Badge.textContent = "Missing H1"; h1Badge.className = "badge badge-fail";
+    } else {
+      h1Badge.textContent = `${data.headings.h1Count} H1 Headings`; h1Badge.className = "badge badge-warning";
+    }
+  }
+
+  const schemaBadge = document.getElementById("seoSchemaBadge");
+  if (schemaBadge) {
+    if (data.structuredData.hasJsonLd) {
+      schemaBadge.textContent = `Schema (${data.structuredData.types.length || "JSON-LD"})`;
+      schemaBadge.className = "badge badge-pass";
+    } else {
+      schemaBadge.textContent = "No Schema Markup";
+      schemaBadge.className = "badge";
+    }
+  }
+
+  // SERP Preview
+  const serpUrl = document.getElementById("serpUrlPreview");
+  if (serpUrl) serpUrl.textContent = data.url;
+  const serpTitle = document.getElementById("serpTitlePreview");
+  if (serpTitle) serpTitle.textContent = data.meta.title.content || "(No Title Defined)";
+  const serpSnippet = document.getElementById("serpSnippetPreview");
+  if (serpSnippet) serpSnippet.textContent = data.meta.description.content || "(No meta description provided. Search engines will extract automated text snippets.)";
+
+  // Stat Cards
+  const titleLenEl = document.getElementById("seoTitleLength");
+  if (titleLenEl) titleLenEl.textContent = `${data.meta.title.length} chars`;
+  const titleStatusEl = document.getElementById("seoTitleStatus");
+  if (titleStatusEl) titleStatusEl.textContent = data.meta.title.status === "good" ? "Optimal (40-60 chars)" : `Status: ${data.meta.title.status}`;
+
+  const descLenEl = document.getElementById("seoDescLength");
+  if (descLenEl) descLenEl.textContent = `${data.meta.description.length} chars`;
+  const descStatusEl = document.getElementById("seoDescStatus");
+  if (descStatusEl) descStatusEl.textContent = data.meta.description.status === "good" ? "Optimal (120-160 chars)" : `Status: ${data.meta.description.status}`;
+
+  const headTotalEl = document.getElementById("seoHeadingsTotal");
+  if (headTotalEl) headTotalEl.textContent = `${data.headings.totalHeadings}`;
+  const headSubEl = document.getElementById("seoHeadingsSub");
+  if (headSubEl) headSubEl.textContent = `H1: ${data.headings.h1Count} | H2: ${data.headings.h2Count} | H3: ${data.headings.h3Count}`;
+
+  const imgCountEl = document.getElementById("seoImagesCount");
+  if (imgCountEl) imgCountEl.textContent = `${data.images.total}`;
+  const imgSubEl = document.getElementById("seoImagesSub");
+  if (imgSubEl) imgSubEl.textContent = `Missing Alt: ${data.images.missingAlt}`;
+
+  const wordCountEl = document.getElementById("seoWordCount");
+  if (wordCountEl) wordCountEl.textContent = `~${data.meta.wordCount} words`;
+
+  const linksCountEl = document.getElementById("seoLinksCount");
+  if (linksCountEl) linksCountEl.textContent = `${data.links.internal + data.links.external}`;
+  const linksSubEl = document.getElementById("seoLinksSub");
+  if (linksSubEl) linksSubEl.textContent = `Internal: ${data.links.internal} | External: ${data.links.external}`;
+
+  // Issues List
+  const issuesContainer = document.getElementById("seoIssuesContainer");
+  const issuesCountNum = document.getElementById("seoIssuesCountNum");
+  if (issuesCountNum) issuesCountNum.textContent = data.issues.length;
+
+  if (issuesContainer) {
+    if (data.issues.length === 0) {
+      issuesContainer.innerHTML = '<div class="seo-pass-item"><span style="font-size:18px;">🎉</span><div><strong style="color:#15803d;">Zero Technical SEO Issues Found!</strong><div style="font-size:13px; color:#166534;">The page meets core Google Search Central technical standards.</div></div></div>';
+    } else {
+      issuesContainer.innerHTML = data.issues.map(iss => {
+        const isCrit = iss.severity === "Critical";
+        const isWarn = iss.severity === "Warning" || iss.severity === "Medium";
+        const cls = isCrit ? "" : (isWarn ? "warning" : "low");
+        const icon = isCrit ? "🚨" : (isWarn ? "⚠️" : "ℹ️");
+        const badgeBg = isCrit ? "#fee2e2" : (isWarn ? "#fef3c7" : "#e0f2fe");
+        const badgeColor = isCrit ? "#b91c1c" : (isWarn ? "#b45309" : "#0369a1");
+
+        return `
+          <div class="seo-issue-item ${cls}">
+            <span style="font-size:20px; line-height:1;">${icon}</span>
+            <div style="flex:1;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; flex-wrap:wrap; gap:6px;">
+                <strong style="font-size:14px; color:#0f172a;">${escapeHtml(iss.title)}</strong>
+                <div style="display:flex; gap:6px;">
+                  <span style="background:${badgeBg}; color:${badgeColor}; font-size:11px; font-weight:700; padding:2px 8px; border-radius:9999px;">${escapeHtml(iss.severity)}</span>
+                  <span style="background:#f1f5f9; color:#475569; font-size:11px; font-weight:600; padding:2px 8px; border-radius:9999px;">${escapeHtml(iss.category)}</span>
+                </div>
+              </div>
+              <p style="margin:0 0 8px 0; font-size:13px; color:#475569; line-height:1.5;">${escapeHtml(iss.description)}</p>
+              <div style="background:#f8fafc; border-left:3px solid #3b82f6; padding:6px 10px; font-size:12px; color:#1e293b; border-radius:0 4px 4px 0;">
+                <strong>Fix:</strong> ${escapeHtml(iss.recommendation)}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
+  // Passes List
+  const passesContainer = document.getElementById("seoPassesContainer");
+  const passesCountNum = document.getElementById("seoPassesCountNum");
+  if (passesCountNum) passesCountNum.textContent = data.passes.length;
+
+  if (passesContainer) {
+    passesContainer.innerHTML = data.passes.map(p => `
+      <div class="seo-pass-item">
+        <span style="color:#10b981; font-weight:bold; font-size:16px;">✓</span>
+        <div>
+          <strong style="font-size:13px; color:#15803d;">${escapeHtml(p.title)}</strong>
+          <div style="font-size:12px; color:#166534;">${escapeHtml(p.description)}</div>
+        </div>
+      </div>
+    `).join("");
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// TAB 10: NODE IMAGE LINK EXTRACTOR (AURA PRO MODULE)
+// ═══════════════════════════════════════════════════════════════════
+let ieImagesData = [];
+let ieActiveEventSource = null;
+let ieCurrentFilter = 'all';
+let ieCurrentSearch = '';
+
+function initImageExtractorModule() {
+  const form = document.getElementById('ieForm');
+  const targetUrlInput = document.getElementById('ieTargetUrl');
+  const maxPagesInput = document.getElementById('ieMaxPages');
+  const concurrencyInput = document.getElementById('ieConcurrency');
+  const delayMsInput = document.getElementById('ieDelayMs');
+  const btnStart = document.getElementById('ieBtnStart');
+  const btnCancel = document.getElementById('ieBtnCancel');
+  const btnLoader = document.getElementById('ieBtnLoader');
+  const btnLabel = document.getElementById('ieBtnLabel');
+  const advToggle = document.getElementById('ieAdvancedToggle');
+  const advPanel = document.getElementById('ieAdvancedPanel');
+  const advArrow = document.getElementById('ieAdvancedArrow');
+
+  if (btnLoader) btnLoader.classList.add('hidden');
+  if (btnCancel) btnCancel.classList.add('hidden');
+  if (btnLabel) btnLabel.textContent = 'Launch Audit';
+
+  if (advToggle && advPanel) {
+    advToggle.addEventListener('click', () => {
+      advPanel.classList.toggle('hidden');
+      if (advArrow) advArrow.textContent = advPanel.classList.contains('hidden') ? '▼' : '▲';
+    });
+  }
+
+  const btnClearLog = document.getElementById('ieBtnClearLog');
+  const consoleLog = document.getElementById('ieConsoleLog');
+  if (btnClearLog && consoleLog) {
+    btnClearLog.addEventListener('click', () => {
+      consoleLog.innerHTML = '<div style="color:#94a3b8;">&gt;_ Console cleared.</div>';
+    });
+  }
+
+  let ieConsoleErrorCount = 0;
+
+  function logToIeConsole(msg, type = 'info') {
+    if (consoleLog) {
+      const entry = document.createElement('div');
+      const time = new Date().toTimeString().split(' ')[0];
+      let color = '#e2e8f0';
+      if (type === 'warning') color = '#f59e0b';
+      if (type === 'error') color = '#ef4444';
+      if (type === 'success') color = '#10b981';
+      if (type === 'system') color = '#38bdf8';
+      entry.style.color = color;
+      entry.innerHTML = `<span style="color:#64748b;">[${time}]</span> ${escapeHtml(msg)}`;
+      consoleLog.appendChild(entry);
+      consoleLog.scrollTop = consoleLog.scrollHeight;
+    }
+
+    // Surface console event outside in the Asset Inventory live status banner
+    const actEl = document.getElementById('ieLatestActivity');
+    if (actEl) {
+      actEl.textContent = msg;
+      if (type === 'warning' || type === 'error') {
+        actEl.style.color = '#f59e0b';
+      } else if (type === 'success') {
+        actEl.style.color = '#10b981';
+      } else {
+        actEl.style.color = 'var(--color-text-secondary)';
+      }
+    }
+
+    if (type === 'warning' || type === 'error') {
+      ieConsoleErrorCount++;
+      const badge = document.getElementById('ieConsoleErrorBadge');
+      if (badge) {
+        badge.textContent = `⚠️ ${ieConsoleErrorCount} Issues Logged`;
+        badge.classList.remove('hidden');
+      }
+    }
+  }
+
+  function resetIeUI() {
+    if (ieRenderRaf) {
+      cancelAnimationFrame(ieRenderRaf);
+      ieRenderRaf = null;
+    }
+    iePendingMetrics = false;
+    ieImagesData = [];
+    ieConsoleErrorCount = 0;
+
+    const actEl = document.getElementById('ieLatestActivity');
+    if (actEl) {
+      actEl.textContent = 'Auditing target website... Waiting for crawler data stream.';
+      actEl.style.color = 'var(--color-text-secondary)';
+    }
+
+    const badge = document.getElementById('ieConsoleErrorBadge');
+    if (badge) {
+      badge.classList.add('hidden');
+      badge.textContent = '0 Issues';
+    }
+
+    const tb = document.getElementById('ieTableBody');
+    if (tb) {
+      tb.innerHTML = `
+        <tr>
+          <td colspan="5" style="text-align:center; padding:40px; color:var(--color-text-secondary);">
+            <div style="font-size:32px; margin-bottom:8px;">📥</div>
+            <div>Auditing target website... Waiting for crawler data stream.</div>
+          </td>
+        </tr>
+      `;
+    }
+    const statPages = document.getElementById('ieStatPages'); if (statPages) statPages.textContent = '0';
+    const statImages = document.getElementById('ieStatImages'); if (statImages) statImages.textContent = '0';
+    const statVer = document.getElementById('ieStatVerified'); if (statVer) statVer.textContent = '0';
+    const statBrk = document.getElementById('ieStatBroken'); if (statBrk) statBrk.textContent = '0';
+    const fltBrk = document.getElementById('ieFilterBrokenCount'); if (fltBrk) fltBrk.textContent = '0';
+
+    ['Webp', 'Png', 'Jpg', 'Svg', 'Avif', 'Other'].forEach(f => {
+      const el = document.getElementById(`ieCnt${f}`);
+      if (el) el.textContent = '0';
+    });
+
+    const progBar = document.getElementById('ieProgressBar'); if (progBar) progBar.style.width = '0%';
+    const scanPercent = document.getElementById('ieScanPercent'); if (scanPercent) scanPercent.textContent = '0%';
+    const progWrap = document.getElementById('ieProgressWrapper'); if (progWrap) progWrap.classList.remove('hidden');
+
+    const btnCsv = document.getElementById('ieBtnExportCsv'); if (btnCsv) btnCsv.disabled = true;
+    const btnJson = document.getElementById('ieBtnExportJson'); if (btnJson) btnJson.disabled = true;
+
+    document.querySelectorAll('.ie-filter-btn').forEach(b => b.classList.remove('active'));
+    const allBtn = document.querySelector('.ie-filter-btn[data-filter="all"]');
+    if (allBtn) allBtn.classList.add('active');
+    ieCurrentFilter = 'all';
+  }
+
+  function stopIeScan() {
+    if (ieRenderRaf) {
+      cancelAnimationFrame(ieRenderRaf);
+      ieRenderRaf = null;
+    }
+    iePendingMetrics = false;
+    if (ieActiveEventSource) {
+      ieActiveEventSource.close();
+      ieActiveEventSource = null;
+    }
+    if (btnLoader) btnLoader.classList.add('hidden');
+    if (btnLabel) btnLabel.textContent = 'Launch Audit';
+    if (btnCancel) btnCancel.classList.add('hidden');
+    const scanStatus = document.getElementById('ieScanStatus');
+    if (scanStatus) scanStatus.textContent = 'Scan halted.';
+    logToIeConsole('Audit stream closed.', 'warning');
+
+    if (ieImagesData.length > 0) {
+      const btnCsv = document.getElementById('ieBtnExportCsv'); if (btnCsv) btnCsv.disabled = false;
+      const btnJson = document.getElementById('ieBtnExportJson'); if (btnJson) btnJson.disabled = false;
+    }
+  }
+
+  function formatBytes(bytes) {
+    if (bytes === null || bytes === undefined) return 'Unknown Size';
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+  }
+
+  function updateIeMetrics() {
+    const statImages = document.getElementById('ieStatImages');
+    if (statImages) statImages.textContent = ieImagesData.length;
+
+    let verified = 0, broken = 0;
+    let webp = 0, png = 0, jpg = 0, svg = 0, avif = 0, other = 0, logos = 0, videos = 0;
+
+    ieImagesData.forEach(img => {
+      const isBrk = (img.status !== null && (img.status < 200 || img.status >= 400)) || Boolean(img.error);
+      if (isBrk) {
+        broken++;
+      } else if (img.status !== null && img.status >= 200 && img.status < 400) {
+        verified++;
+      }
+
+      if (img.isLogo) logos++;
+      if (img.isVideo || ['mp4', 'webm', 'ogg', 'mov', 'm4v', 'avi', 'mkv', 'video-embed', 'video'].includes((img.format || '').toLowerCase())) videos++;
+
+      const fmt = (img.format || '').toLowerCase();
+      const u = (img.url || '').toLowerCase();
+      if (fmt.includes('svg') || u.includes('.svg') || img.isInlineSvg) svg++;
+      else if (fmt.includes('webp') || u.includes('.webp')) webp++;
+      else if (fmt.includes('png') || u.includes('.png')) png++;
+      else if (fmt.includes('jpg') || fmt.includes('jpeg') || u.includes('.jpg') || u.includes('.jpeg')) jpg++;
+      else if (fmt.includes('avif') || u.includes('.avif')) avif++;
+      else other++;
+    });
+
+    const statVer = document.getElementById('ieStatVerified'); if (statVer) statVer.textContent = verified;
+    const statBrk = document.getElementById('ieStatBroken'); if (statBrk) statBrk.textContent = broken;
+    const fltBrk = document.getElementById('ieFilterBrokenCount'); if (fltBrk) fltBrk.textContent = broken;
+
+    const cntL = document.getElementById('ieCntLogo'); if (cntL) cntL.textContent = logos;
+    const cntV = document.getElementById('ieCntVideo'); if (cntV) cntV.textContent = videos;
+    const cntW = document.getElementById('ieCntWebp'); if (cntW) cntW.textContent = webp;
+    const cntP = document.getElementById('ieCntPng'); if (cntP) cntP.textContent = png;
+    const cntJ = document.getElementById('ieCntJpg'); if (cntJ) cntJ.textContent = jpg;
+    const cntS = document.getElementById('ieCntSvg'); if (cntS) cntS.textContent = svg;
+    const cntA = document.getElementById('ieCntAvif'); if (cntA) cntA.textContent = avif;
+    const cntO = document.getElementById('ieCntOther'); if (cntO) cntO.textContent = other;
+  }
+
+  let ieRenderRaf = null;
+  let iePendingMetrics = false;
+
+  function scheduleIeTableRender() {
+    iePendingMetrics = true;
+    if (!ieRenderRaf) {
+      ieRenderRaf = requestAnimationFrame(() => {
+        ieRenderRaf = null;
+        if (iePendingMetrics) {
+          iePendingMetrics = false;
+          updateIeMetrics();
+          renderIeTable();
+        }
+      });
+    }
+  }
+
+  function renderIeTable() {
+    const tb = document.getElementById('ieTableBody');
+    if (!tb) return;
+
+    const filtered = ieImagesData.filter(img => {
+      const q = ieCurrentSearch.toLowerCase();
+      const matchSearch = q === '' ||
+        img.url.toLowerCase().includes(q) ||
+        (img.format && img.format.toLowerCase().includes(q)) ||
+        (img.error && img.error.toLowerCase().includes(q)) ||
+        (img.pages && img.pages.some(p => p.toLowerCase().includes(q)));
+      if (!matchSearch) return false;
+
+      const isBroken = (img.status !== null && (img.status < 200 || img.status >= 400)) || Boolean(img.error);
+      if (ieCurrentFilter === 'all') return true;
+      if (ieCurrentFilter === 'broken') return isBroken;
+      if (ieCurrentFilter === 'logo') return Boolean(img.isLogo);
+      if (ieCurrentFilter === 'video') return Boolean(img.isVideo) || ['mp4', 'webm', 'ogg', 'mov', 'm4v', 'avi', 'mkv', 'video-embed', 'video'].includes((img.format || '').toLowerCase());
+
+      const fmt = (img.format || '').toLowerCase();
+      const u = (img.url || '').toLowerCase();
+      if (ieCurrentFilter === 'svg') return fmt.includes('svg') || u.includes('.svg') || img.isInlineSvg;
+      if (ieCurrentFilter === 'webp') return fmt.includes('webp') || u.includes('.webp');
+      if (ieCurrentFilter === 'png') return fmt.includes('png') || u.includes('.png');
+      if (ieCurrentFilter === 'jpg') return fmt.includes('jpg') || fmt.includes('jpeg') || u.includes('.jpg') || u.includes('.jpeg');
+      if (ieCurrentFilter === 'avif') return fmt.includes('avif') || u.includes('.avif');
+      if (ieCurrentFilter === 'other') return !fmt.includes('svg') && !fmt.includes('webp') && !fmt.includes('png') && !fmt.includes('jpg') && !fmt.includes('jpeg') && !fmt.includes('avif') && !u.includes('.svg') && !img.isVideo;
+
+      return fmt === ieCurrentFilter;
+    });
+
+    if (filtered.length === 0) {
+      tb.innerHTML = `
+        <tr>
+          <td colspan="5" style="text-align:center; padding:30px; color:var(--color-text-secondary);">
+            <div style="font-size:28px; margin-bottom:6px;">📭</div>
+            <div>No media assets match the current filter or search criteria.</div>
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    const MAX_RENDER_LIMIT = 500;
+    const renderList = filtered.slice(0, MAX_RENDER_LIMIT);
+
+    let rowsHtml = renderList.map(img => {
+      const isBroken = (img.status !== null && (img.status < 200 || img.status >= 400)) || Boolean(img.error);
+      const fmt = (img.format || '').toLowerCase();
+      const uLower = (img.url || '').toLowerCase();
+      const isSvg = fmt.includes('svg') || uLower.includes('.svg') || img.isInlineSvg;
+
+      let preview = '';
+      if (isBroken) {
+        preview = '<span style="font-size:20px;" title="Broken media or failed request">⚠️</span>';
+      } else if (img.isVideo) {
+        preview = '<span style="font-size:22px;" title="Video Asset">🎬</span>';
+      } else if (img.isAudio) {
+        preview = '<span style="font-size:22px;" title="Audio Asset">🎵</span>';
+      } else if (img.format === 'lottie') {
+        preview = '<span style="font-size:22px;" title="Lottie Animation">✨</span>';
+      } else if (isSvg) {
+        if (img.svgDataUri) {
+          preview = `<img src="${img.svgDataUri}" alt="SVG" style="width:40px; height:40px; object-fit:contain; border-radius:4px; border:1px solid #e2e8f0; background:#f8fafc; cursor:pointer;" onclick="openIeLightbox('${escapeHtml(img.svgDataUri)}', 'svg')">`;
+        } else if (img.url.startsWith('http')) {
+          preview = `<img src="${escapeHtml(img.url)}" alt="SVG" style="width:40px; height:40px; object-fit:contain; border-radius:4px; border:1px solid #e2e8f0; background:#f8fafc; cursor:pointer;" onclick="openIeLightbox('${escapeHtml(img.url)}', 'svg')" onerror="this.outerHTML='<span style=\\'font-size:20px;\\'>🎨</span>'">`;
+        } else {
+          preview = '<span style="font-size:20px;" title="Vector Graphic">🎨</span>';
+        }
+      } else {
+        preview = `<img src="${escapeHtml(img.url)}" alt="Preview" style="width:40px; height:40px; object-fit:cover; border-radius:4px; border:1px solid #e2e8f0; cursor:pointer;" onclick="openIeLightbox('${escapeHtml(img.url)}', '${escapeHtml(img.format || 'img')}')" onerror="this.outerHTML='<span>⚠️</span>'">`;
+      }
+
+      let statusBadge = '<span class="badge" style="background:#f1f5f9; color:#64748b;">Checking...</span>';
+      if (isBroken) {
+        const errText = img.status ? `HTTP ${img.status}` : (img.error ? 'Error' : 'Failed');
+        statusBadge = `<span class="badge badge-fail" title="${escapeHtml(img.error || 'Request failed')}">${errText}</span>`;
+      } else if (img.status !== null) {
+        if (img.status >= 200 && img.status < 400) {
+          statusBadge = `<span class="badge badge-pass">HTTP ${img.status}</span>`;
+        } else {
+          statusBadge = `<span class="badge badge-fail">HTTP ${img.status === 0 ? 'Error' : img.status}</span>`;
+        }
+      }
+
+      let pagesHtml = '<span style="color:#94a3b8;">Direct link</span>';
+      if (img.pages && img.pages.length > 0) {
+        try {
+          const u = new URL(img.pages[0]);
+          pagesHtml = `<a href="${escapeHtml(img.pages[0])}" target="_blank" rel="noopener noreferrer" style="color:#2563eb; text-decoration:none;">${escapeHtml(u.pathname || '/')}</a>`;
+          if (img.pages.length > 1) {
+            pagesHtml += ` <span style="font-size:11px; background:#f1f5f9; padding:1px 5px; border-radius:8px; color:#475569;">+${img.pages.length - 1} more</span>`;
+          }
+        } catch (_) {
+          pagesHtml = `<a href="${escapeHtml(img.pages[0])}" target="_blank" rel="noopener noreferrer" style="color:#2563eb;">${escapeHtml(img.pages[0])}</a>`;
+        }
+      }
+
+      let formatBadge = `<span class="badge" style="background:#e0f2fe; color:#0369a1; text-transform:uppercase; font-size:11px;">${escapeHtml(img.format || 'unknown')}</span>`;
+      if (isBroken) {
+        const typeName = img.isVideo ? 'VIDEO' : (img.isLogo ? 'LOGO' : 'MEDIA');
+        formatBadge = `<span class="badge" style="background:#fee2e2; color:#dc2626; text-transform:uppercase; font-size:11px;">BROKEN ${typeName}</span>`;
+      } else if (img.isVideo) {
+        formatBadge = `<span class="badge" style="background:#f3e8ff; color:#7e22ce; text-transform:uppercase; font-size:11px;">🎬 VIDEO (${escapeHtml(img.format || 'mp4')})</span>`;
+      } else if (img.isLogo) {
+        formatBadge = `<span class="badge" style="background:#ecfdf5; color:#047857; text-transform:uppercase; font-size:11px;">🏷️ LOGO (${escapeHtml(img.format || 'svg')})</span>`;
+      } else if (img.isAudio) {
+        formatBadge = `<span class="badge" style="background:#fef3c7; color:#b45309; text-transform:uppercase; font-size:11px;">🎵 AUDIO (${escapeHtml(img.format || 'mp3')})</span>`;
+      } else if (isSvg) {
+        formatBadge = `<span class="badge" style="background:#fef3c7; color:#b45309; text-transform:uppercase; font-size:11px;">SVG</span>`;
+      }
+
+      const sizeStr = img.size ? formatBytes(img.size) : '--';
+
+      return `
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:8px 10px; text-align:center;">${preview}</td>
+          <td style="padding:8px 10px; word-break:break-all;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <a href="${escapeHtml(img.url)}" target="_blank" rel="noopener noreferrer" style="color:${isBroken ? '#dc2626' : '#2563eb'}; text-decoration:none; font-weight:500;">${escapeHtml(img.url)}</a>
+              <button onclick="copyToClipboard('${escapeHtml(img.url)}', this)" style="background:none; border:none; cursor:pointer; font-size:12px;" title="Copy URL">📋</button>
+            </div>
+            ${img.error ? `<div style="font-size:11px; color:#ef4444; margin-top:2px;">⚠️ ${escapeHtml(img.error)}</div>` : ''}
+          </td>
+          <td style="padding:8px 10px;">
+            ${formatBadge}
+            <span style="font-size:11px; color:#64748b; margin-left:4px;">${sizeStr}</span>
+          </td>
+          <td style="padding:8px 10px;">${statusBadge}</td>
+          <td style="padding:8px 10px;">${pagesHtml}</td>
+        </tr>
+      `;
+    }).join('');
+
+    if (filtered.length > MAX_RENDER_LIMIT) {
+      rowsHtml += `
+        <tr id="ieLimitNote">
+          <td colspan="5" style="text-align:center; padding:12px 16px; background:#f8fafc; color:#64748b; font-size:12px; border-top:1px dashed #cbd5e1;">
+            ⚡ <strong>Ultra-fast view:</strong> Displaying first ${MAX_RENDER_LIMIT} of ${filtered.length.toLocaleString()} items at 60 FPS. Filter with the format buttons or search box, or click <strong>Export CSV / JSON</strong> for complete data.
+          </td>
+        </tr>
+      `;
+    }
+
+    tb.innerHTML = rowsHtml;
+  }
+
+  function startIeScan(url, maxPages, concurrency, delayMs) {
+    if (btnLoader) btnLoader.classList.remove('hidden');
+    if (btnLabel) btnLabel.textContent = 'Auditing...';
+    if (btnCancel) btnCancel.classList.remove('hidden');
+
+    logToIeConsole(`Initializing deep image scan for: ${url}`, 'system');
+
+    const q = new URLSearchParams({ url, maxPages, concurrency, delayMs });
+    ieActiveEventSource = new EventSource(`/api/image-extractor/stream?${q.toString()}`);
+
+    ieActiveEventSource.addEventListener('info', (e) => {
+      try {
+        const d = JSON.parse(e.data);
+        logToIeConsole(d.message, d.level === 'warning' ? 'warning' : 'info');
+        const st = document.getElementById('ieScanStatus');
+        if (st && d.message.startsWith('Scanning page:')) st.textContent = d.message;
+      } catch (_) {}
+    });
+
+    ieActiveEventSource.addEventListener('page-scraped', (e) => {
+      try {
+        const d = JSON.parse(e.data);
+        const p = document.getElementById('ieStatPages'); if (p) p.textContent = d.totalPagesCrawled;
+        const i = document.getElementById('ieStatImages'); if (i) i.textContent = d.totalUniqueImages;
+        logToIeConsole(`Scraped ${d.url} (found ${d.imagesFound} images)`, 'success');
+      } catch (_) {}
+    });
+
+    ieActiveEventSource.addEventListener('image-checked', (e) => {
+      try {
+        const d = JSON.parse(e.data);
+        const existingIdx = ieImagesData.findIndex(im => im.url === d.url);
+        const item = { url: d.url, pages: d.pages, format: d.format, status: d.status, size: d.size, error: d.error };
+        if (existingIdx > -1) ieImagesData[existingIdx] = item;
+        else ieImagesData.push(item);
+
+        if (d.checkedCount && d.totalCount) {
+          const pct = Math.round((d.checkedCount / d.totalCount) * 100);
+          const pb = document.getElementById('ieProgressBar'); if (pb) pb.style.width = `${pct}%`;
+          const sp = document.getElementById('ieScanPercent'); if (sp) sp.textContent = `${pct}%`;
+          const st = document.getElementById('ieScanStatus'); if (st) st.textContent = `Analyzing image formats & links (${d.checkedCount}/${d.totalCount})`;
+        }
+
+        scheduleIeTableRender();
+      } catch (_) {}
+    });
+
+    ieActiveEventSource.addEventListener('done', (e) => {
+      try {
+        const d = JSON.parse(e.data);
+        logToIeConsole(`Scan complete! Audited ${d.totalImagesFound} images across ${d.totalPagesCrawled} pages.`, 'success');
+        if (d.images && d.images.length > 0) ieImagesData = d.images;
+        const pb = document.getElementById('ieProgressBar'); if (pb) pb.style.width = '100%';
+        const sp = document.getElementById('ieScanPercent'); if (sp) sp.textContent = '100%';
+        const st = document.getElementById('ieScanStatus'); if (st) st.textContent = 'Audit complete.';
+        stopIeScan();
+        if (ieRenderRaf) {
+          cancelAnimationFrame(ieRenderRaf);
+          ieRenderRaf = null;
+        }
+        updateIeMetrics();
+        renderIeTable();
+      } catch (_) {}
+    });
+
+    ieActiveEventSource.addEventListener('error', (e) => {
+      let msg = 'Stream connection terminated.';
+      try { const d = JSON.parse(e.data); msg = d.message || msg; } catch (_) {}
+      logToIeConsole(msg, 'error');
+      const st = document.getElementById('ieScanStatus'); if (st) st.textContent = 'Scan encountered an issue.';
+      stopIeScan();
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (ieActiveEventSource) { stopIeScan(); return; }
+
+      let url = targetUrlInput ? targetUrlInput.value.trim() : '';
+      if (!url) return;
+      if (!/^https?:\/\//i.test(url)) {
+        url = 'https://' + url;
+        if (targetUrlInput) targetUrlInput.value = url;
+      }
+      syncGlobalUrl(url);
+
+      const maxP = maxPagesInput ? (parseInt(maxPagesInput.value, 10) || 500) : 500;
+      const conc = concurrencyInput ? (parseInt(concurrencyInput.value, 10) || 5) : 5;
+      const del = delayMsInput ? (parseInt(delayMsInput.value, 10) || 150) : 150;
+
+      resetIeUI();
+      startIeScan(url, maxP, conc, del);
+    });
+  }
+
+  if (btnCancel) {
+    btnCancel.addEventListener('click', () => {
+      logToIeConsole('Scan cancelled by user.', 'warning');
+      stopIeScan();
+    });
+  }
+
+  // Filter tabs
+  const filterTabsContainer = document.getElementById('ieFilterTabs');
+  if (filterTabsContainer) {
+    filterTabsContainer.addEventListener('click', (e) => {
+      const btn = e.target.closest('.ie-filter-btn');
+      if (btn) {
+        document.querySelectorAll('.ie-filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        ieCurrentFilter = btn.getAttribute('data-filter') || 'all';
+        renderIeTable();
+      }
+    });
+  }
+
+  // Format pills click to filter
+  const formatCountsEl = document.getElementById('ieFormatCounts');
+  if (formatCountsEl) {
+    formatCountsEl.addEventListener('click', (e) => {
+      const pill = e.target.closest('.ie-format-pill');
+      if (pill) {
+        const fmt = pill.getAttribute('data-format');
+        const targetBtn = document.querySelector(`.ie-filter-btn[data-filter="${fmt}"]`) || document.querySelector('.ie-filter-btn[data-filter="all"]');
+        if (targetBtn) targetBtn.click();
+      }
+    });
+  }
+
+  // Search input
+  const searchInput = document.getElementById('ieSearchInput');
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      ieCurrentSearch = e.target.value.trim();
+      renderIeTable();
+    });
+  }
+
+  // Export CSV
+  const btnCsv = document.getElementById('ieBtnExportCsv');
+  if (btnCsv) {
+    btnCsv.addEventListener('click', () => {
+      if (ieImagesData.length === 0) return;
+      let csv = 'data:text/csv;charset=utf-8,Image URL,Format,HTTP Status,File Size (Bytes),Referencing Pages\n';
+      ieImagesData.forEach(img => {
+        const pages = (img.pages || []).join(' | ');
+        csv += `"${img.url}","${img.format || 'unknown'}","${img.status || ''}","${img.size || ''}","${pages}"\n`;
+      });
+      const encoded = encodeURI(csv);
+      const a = document.createElement('a');
+      a.setAttribute('href', encoded);
+      a.setAttribute('download', `image_audit_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    });
+  }
+
+  // Export JSON
+  const btnJson = document.getElementById('ieBtnExportJson');
+  if (btnJson) {
+    btnJson.addEventListener('click', () => {
+      if (ieImagesData.length === 0) return;
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(ieImagesData, null, 2));
+      const a = document.createElement('a');
+      a.setAttribute('href', dataStr);
+      a.setAttribute('download', `image_inventory_${new Date().toISOString().slice(0, 10)}.json`);
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    });
+  }
+}
+
+// Lightbox helper for Image Extractor
+window.openIeLightbox = function(url, format) {
+  const lb = document.getElementById('ieLightbox');
+  const img = document.getElementById('ieLightboxImg');
+  const cap = document.getElementById('ieLightboxCaption');
+  if (lb && img && cap) {
+    img.src = url;
+    cap.textContent = `${url} (${(format || 'image').toUpperCase()})`;
+    lb.classList.remove('hidden');
+  }
+};
+
+// Auto-initialize Image Extractor when DOM is loaded
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initImageExtractorModule);
+} else {
+  initImageExtractorModule();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SEAMLESS IFRAME AUTO-RESIZING & FULL-WIDTH CONTAINER MANAGER
+// ═══════════════════════════════════════════════════════════════
+function syncAllIframesHeight() {
+  const iframes = [
+    { id: 'seoComparatorIframe', fallbackMin: 480 },
+    { id: 'testcaseGenIframe', fallbackMin: 480 }
+  ];
+
+  iframes.forEach(({ id, fallbackMin }) => {
+    const iframe = document.getElementById(id);
+    if (!iframe) return;
+
+    try {
+      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+      if (doc && doc.body) {
+        // Suppress inner vertical scrollbar so only parent page manages scrolling smoothly
+        if (doc.documentElement && doc.documentElement.style.overflowY !== 'hidden') {
+          doc.documentElement.style.overflowY = 'hidden';
+        }
+        if (doc.body && doc.body.style.overflowY !== 'hidden') {
+          doc.body.style.overflowY = 'hidden';
+        }
+        if (doc.body.style.minHeight !== 'auto') {
+          doc.body.style.minHeight = 'auto';
+        }
+
+        let calculatedHeight = 0;
+        if (id === 'seoComparatorIframe') {
+          const root = doc.getElementById('root');
+          const app = doc.querySelector('.app-container');
+          if (app) {
+            calculatedHeight = app.scrollHeight || app.offsetHeight;
+          } else if (root) {
+            calculatedHeight = root.scrollHeight || root.offsetHeight;
+          } else {
+            calculatedHeight = doc.body.scrollHeight;
+          }
+        } else if (id === 'testcaseGenIframe') {
+          const hero = doc.querySelector('.hero-search');
+          const main = doc.querySelector('.main-container');
+          if (hero && main) {
+            calculatedHeight = (hero.offsetHeight || 0) + (main.scrollHeight || main.offsetHeight || 0);
+          } else {
+            calculatedHeight = doc.body.scrollHeight;
+          }
+        } else {
+          calculatedHeight = doc.body.scrollHeight;
+        }
+
+        const trueHeight = Math.max(calculatedHeight + 15, fallbackMin);
+        const newHeightPx = trueHeight + 'px';
+        if (iframe.style.height !== newHeightPx) {
+          iframe.style.height = newHeightPx;
+        }
+      }
+    } catch (e) {
+      // In case of cross-origin or security restrictions
+    }
+  });
+}
+
+// Listen to postMessage from embedded tools
+window.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'RESIZE_IFRAME') {
+    const targetId = event.data.iframeId === 'testcaseGen' 
+      ? 'testcaseGenIframe' 
+      : (event.data.iframeId === 'seoComparator' ? 'seoComparatorIframe' : null);
+
+    if (targetId) {
+      const iframe = document.getElementById(targetId);
+      if (iframe && event.data.height) {
+        const h = Math.max(event.data.height + 15, 480);
+        iframe.style.height = h + 'px';
+      }
+    }
+  }
+});
+
+// Periodic observer to catch dynamic content expansion (e.g. 117 generated test cases or extracted URLs)
+setInterval(syncAllIframesHeight, 600);
+
+// Also sync on window resize & tab switch
+window.addEventListener('resize', syncAllIframesHeight);
+
+// Attach onload event to iframes
+['seoComparatorIframe', 'testcaseGenIframe'].forEach(id => {
+  const iframe = document.getElementById(id);
+  if (iframe) {
+    iframe.addEventListener('load', () => {
+      syncAllIframesHeight();
+      setTimeout(syncAllIframesHeight, 500);
+      setTimeout(syncAllIframesHeight, 1500);
+    });
+  }
+});

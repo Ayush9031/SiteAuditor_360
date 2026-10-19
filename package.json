@@ -1,0 +1,31 @@
+{
+  "name": "siteauditor-360",
+  "version": "1.0.0",
+  "description": "Enterprise-grade web intelligence platform for Google PageSpeed Core Web Vitals, Technical SEO, Scott Helme Security Headers, and WCAG 2.2 Accessibility.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "pagespeed",
+    "core-web-vitals",
+    "technical-seo",
+    "security-headers",
+    "wcag-accessibility",
+    "qa-testing",
+    "website-auditor"
+  ],
+  "author": "SiteAuditor 360",
+  "license": "MIT",
+  "dependencies": {
+    "axe-core": "^4.11.2",
+    "axios": "^1.15.2",
+    "cheerio": "^1.2.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.0.0",
+    "express": "^4.18.2",
+    "node-fetch": "^3.3.2",
+    "puppeteer": "^24.40.0"
+  }
+}

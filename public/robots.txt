@@ -1,0 +1,23 @@
+# Robots.txt for SiteAuditor 360
+User-agent: *
+Allow: /
+Allow: /logo.png
+Allow: /style.css
+Allow: /script.js
+Allow: /manifest.webmanifest
+Allow: /qa-testcase-generator/
+Allow: /seo-meta-comparator/
+Allow: /SiteAuditor360_System_Documentation.pdf
+Disallow: /api/
+
+# Explicit search bot directives
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+
+# Sitemap location
+Sitemap: http://localhost:3000/sitemap.xml
