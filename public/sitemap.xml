@@ -24,6 +24,20 @@
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
+  <!-- LLM Agentic Specification -->
+  <url>
+    <loc>https://siteauditor-360.pages.dev/llms.txt</loc>
+    <lastmod>2026-10-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <!-- LLM Extended Specification -->
+  <url>
+    <loc>https://siteauditor-360.pages.dev/llms-full.txt</loc>
+    <lastmod>2026-10-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
   <!-- Complete System Documentation PDF -->
   <url>
     <loc>https://siteauditor-360.pages.dev/SiteAuditor360_System_Documentation.pdf</loc>

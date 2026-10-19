@@ -1,6 +1,8 @@
 # Robots.txt for SiteAuditor 360
 User-agent: *
 Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
 Allow: /logo.png
 Allow: /style.css
 Allow: /script.js
@@ -10,7 +12,38 @@ Allow: /seo-meta-comparator/
 Allow: /SiteAuditor360_System_Documentation.pdf
 Disallow: /api/
 
-# Explicit search bot directives
+# Explicit AI Agent & LLM Crawler Directives (Agentic Browsing)
+User-agent: GPTBot
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+
+User-agent: Claude-Web
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+# Search Engine Crawlers
 User-agent: Googlebot
 Allow: /
 Disallow: /api/
@@ -19,5 +52,6 @@ User-agent: Bingbot
 Allow: /
 Disallow: /api/
 
-# Sitemap location
+# Sitemap and Agentic Specifications
 Sitemap: https://siteauditor-360.pages.dev/sitemap.xml
+llms-txt: https://siteauditor-360.pages.dev/llms.txt
