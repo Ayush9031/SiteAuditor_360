@@ -7,7 +7,34 @@ function escapeHtml(s) {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 }
+// Theme Toggle (Dark Mode / Light Mode)
+function initTheme() {
+  try {
+    const saved = localStorage.getItem('siteauditor_theme');
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const currentTheme = saved || (prefersDark ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-theme', currentTheme);
+  } catch (_) {}
+}
 
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try {
+    localStorage.setItem('siteauditor_theme', next);
+  } catch (_) {}
+  trackGtmEvent('theme_toggled', { theme: next });
+}
+
+if (typeof window !== 'undefined' && window.matchMedia) {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+    if (!localStorage.getItem('siteauditor_theme')) {
+      const theme = e.matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+  });
+}
 // Google Tag Manager & Google Analytics 4 Event Dispatcher
 function trackGtmEvent(eventName, params = {}) {
   try {
