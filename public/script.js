@@ -300,7 +300,6 @@ function stopFullAudit() {
 document.addEventListener("DOMContentLoaded", () => {
   // 1. Enter key support on all tool inputs
   const enterBindings = [
-    { id: "urlInput", handler: runFullAudit },
     { id: "pagespeedUrlInput", handler: runSinglePagespeed },
     { id: "deadlinksUrlInput", handler: runSingleDeadlinks },
     { id: "a11yClassicUrlInput", handler: runSingleA11yClassic },
@@ -326,7 +325,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // 1b. Live URL input synchronization across all tool search boxes
   const allToolInputs = [
-    "urlInput",
     "pagespeedUrlInput",
     "deadlinksUrlInput",
     "a11yClassicUrlInput",
@@ -334,7 +332,8 @@ document.addEventListener("DOMContentLoaded", () => {
     "securityUrlInput",
     "a11y2UrlInput",
     "secHeadersUrlInput",
-    "singleSeoUrl"
+    "singleSeoUrl",
+    "ieTargetUrl"
   ];
 
   allToolInputs.forEach(inputId => {
@@ -378,16 +377,19 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // 3. Tab Switcher Navigation - Keyboard arrow keys, Enter, and Space across all 8 tabs
+  // 3. Tab Switcher Navigation - Keyboard arrow keys, Enter, and Space across all 11 tabs
   const navTabs = [
-    document.getElementById("tabClassic"),
     document.getElementById("tabPagespeed"),
     document.getElementById("tabDeadlinks"),
     document.getElementById("tabA11yClassic"),
     document.getElementById("tabW3c"),
     document.getElementById("tabSecurity"),
     document.getElementById("tabA11y2"),
-    document.getElementById("tabSecHeaders")
+    document.getElementById("tabSecHeaders"),
+    document.getElementById("tabSeo"),
+    document.getElementById("tabImageExtractor"),
+    document.getElementById("tabSeoComparator"),
+    document.getElementById("tabTestcaseGen")
   ].filter(Boolean);
 
   navTabs.forEach((tab, index) => {
@@ -2089,7 +2091,6 @@ let currentA11y2Report = null;
 let activeA11y2Category = "All";
 
 const tabConfig = {
-  classic: { tabId: "tabClassic", viewId: "classicAuditContainer", inputId: "urlInput" },
   pagespeed: { tabId: "tabPagespeed", viewId: "pagespeedView", inputId: "pagespeedUrlInput" },
   deadlinks: { tabId: "tabDeadlinks", viewId: "deadlinksView", inputId: "deadlinksUrlInput" },
   a11yClassic: { tabId: "tabA11yClassic", viewId: "a11yClassicView", inputId: "a11yClassicUrlInput" },
@@ -2099,23 +2100,24 @@ const tabConfig = {
   secHeaders: { tabId: "tabSecHeaders", viewId: "secHeadersView", inputId: "secHeadersUrlInput" },
   seo: { tabId: "tabSeo", viewId: "seoView", inputId: "singleSeoUrl" },
   imageExtractor: { tabId: "tabImageExtractor", viewId: "imageExtractorView", inputId: "ieTargetUrl" },
-  seoComparator: { tabId: "tabSeoComparator", viewId: "seoComparatorView", inputId: "urlInput" },
-  testcaseGen: { tabId: "tabTestcaseGen", viewId: "testcaseGenView", inputId: "urlInput" }
+  seoComparator: { tabId: "tabSeoComparator", viewId: "seoComparatorView", inputId: "pagespeedUrlInput" },
+  testcaseGen: { tabId: "tabTestcaseGen", viewId: "testcaseGenView", inputId: "pagespeedUrlInput" }
 };
 
 function switchMainTab(tabName) {
-  const currentTab = tabConfig[tabName] ? tabName : "classic";
+  const currentTab = (tabConfig[tabName] && tabName !== "classic") ? tabName : "pagespeed";
 
   // Capture existing URL from any input
   let activeUrl = "";
   Object.values(tabConfig).forEach(cfg => {
+    if (!cfg.inputId) return;
     const el = document.getElementById(cfg.inputId);
     if (el && el.value.trim() && el.value.trim() !== "https://example.com") {
       activeUrl = activeUrl || el.value.trim();
     }
   });
 
-  // Deactivate all 8 tabs and hide all 8 views
+  // Deactivate all tabs and hide all views
   Object.values(tabConfig).forEach(cfg => {
     const tabEl = document.getElementById(cfg.tabId);
     const viewEl = document.getElementById(cfg.viewId);
@@ -2130,21 +2132,23 @@ function switchMainTab(tabName) {
 
   // Activate target tab and view
   const target = tabConfig[currentTab];
-  const activeTabEl = document.getElementById(target.tabId);
-  const activeViewEl = document.getElementById(target.viewId);
-  const targetInputEl = document.getElementById(target.inputId);
+  if (target) {
+    const activeTabEl = document.getElementById(target.tabId);
+    const activeViewEl = document.getElementById(target.viewId);
+    const targetInputEl = target.inputId ? document.getElementById(target.inputId) : null;
 
-  if (activeTabEl) {
-    activeTabEl.classList.add("active");
-    activeTabEl.setAttribute("aria-selected", "true");
-  }
-  if (activeViewEl) {
-    activeViewEl.classList.remove("hidden");
-  }
+    if (activeTabEl) {
+      activeTabEl.classList.add("active");
+      activeTabEl.setAttribute("aria-selected", "true");
+    }
+    if (activeViewEl) {
+      activeViewEl.classList.remove("hidden");
+    }
 
-  // Populate active URL if empty or placeholder
-  if (activeUrl && targetInputEl && (!targetInputEl.value.trim() || targetInputEl.value.trim() === "https://example.com")) {
-    targetInputEl.value = activeUrl;
+    // Populate active URL if empty or placeholder
+    if (activeUrl && targetInputEl && (!targetInputEl.value.trim() || targetInputEl.value.trim() === "https://example.com")) {
+      targetInputEl.value = activeUrl;
+    }
   }
 
   // Trigger iframe height adjustment if switching to embedded modules

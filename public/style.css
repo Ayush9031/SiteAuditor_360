@@ -263,83 +263,135 @@ h1, h2, h3, h4, h5, h6 {
 
 .search-bar {
   display: flex;
-  gap: 12px;
-  max-width: 680px;
+  align-items: center;
+  gap: 10px;
+  max-width: 820px;
   width: 100%;
   margin: 0 auto;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 680px) {
   .hero-search {
     padding: 30px 12px 24px;
   }
   .search-bar {
     flex-direction: column;
+    align-items: stretch;
     gap: 10px;
   }
   .search-bar input {
-    width: 100%;
-    padding: 14px 16px;
-    font-size: 15px;
+    width: 100% !important;
+    height: 48px !important;
+    padding: 0 16px !important;
+    font-size: 15px !important;
   }
-  .search-bar button {
-    width: 100%;
-    padding: 14px 20px;
-    font-size: 15px;
-  }
+  .search-bar select,
   #singleCrawlDepth {
     width: 100% !important;
-    height: 48px;
+    height: 48px !important;
     margin: 0 !important;
+  }
+  .search-bar button:not(.btn-stop),
+  .search-bar .btn-primary:not(.btn-stop) {
+    width: 100% !important;
+    height: 48px !important;
+    padding: 0 20px !important;
+    font-size: 15px !important;
+  }
+  .search-bar .btn-stop,
+  .search-bar button.btn-stop,
+  button.btn-stop,
+  .btn-stop {
+    width: 100% !important;
+    height: 48px !important;
+    padding: 0 16px !important;
+    font-size: 14px !important;
   }
 }
 
 .search-bar input {
   flex: 1;
-  padding: 18px 24px;
+  min-width: 200px;
+  height: 52px;
+  padding: 0 20px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   color: var(--color-text);
   border-radius: 12px;
-  font-size: 16px;
+  font-size: 15px;
+  font-family: var(--font-body);
   outline: none;
-  transition: all 0.3s ease;
+  transition: all 0.25s ease;
   box-shadow: var(--shadow-sm);
+  box-sizing: border-box;
 }
 
 .search-bar input:focus {
   border-color: var(--color-blue);
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
 .search-bar input::placeholder {
   color: var(--color-text-secondary);
 }
 
-.search-bar button {
+.search-bar select,
+#singleCrawlDepth {
+  height: 52px !important;
+  padding: 0 16px !important;
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  color: var(--color-text) !important;
+  border-radius: 12px !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  outline: none !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+  flex-shrink: 0 !important;
+}
+
+.search-bar button:not(.btn-stop),
+.search-bar .btn-primary:not(.btn-stop) {
+  height: 52px;
+  padding: 0 24px;
   background: linear-gradient(135deg, var(--color-blue), #1d4ed8);
   color: var(--color-white);
   border: none;
-  padding: 16px 36px;
   border-radius: 12px;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   font-family: var(--font-heading);
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.25s ease;
   white-space: nowrap;
   box-shadow: var(--shadow-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
-.search-bar button:hover {
-  transform: translateY(-3px) scale(1.02);
+.search-bar button:not(.btn-stop):hover:not(:disabled),
+.search-bar .btn-primary:not(.btn-stop):hover:not(:disabled) {
+  transform: translateY(-2px);
   box-shadow: var(--shadow-glow);
   background: linear-gradient(135deg, #3b82f6, #2563eb);
 }
 
-.search-bar button:active {
-  transform: translateY(1px) scale(0.98);
+.search-bar button:not(.btn-stop):active:not(:disabled),
+.search-bar .btn-primary:not(.btn-stop):active:not(:disabled) {
+  transform: translateY(1px);
   box-shadow: var(--shadow-sm);
+}
+
+.search-bar button:not(.btn-stop):disabled,
+.search-bar .btn-primary:not(.btn-stop):disabled {
+  opacity: 0.85;
+  cursor: not-allowed;
+  transform: none;
 }
 
 /* Test Selector Chips */
@@ -3946,40 +3998,73 @@ a:focus-visible,
 /* ═══════════════════════════════════════════════════════════════ */
 /* GLOBAL AUDIT STOP BUTTON STYLES                                 */
 /* ═══════════════════════════════════════════════════════════════ */
-.btn-stop {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+.btn-stop,
+.search-bar .btn-stop,
+.search-bar button.btn-stop,
+button.btn-stop {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
   color: #ffffff !important;
-  border: 1px solid #b91c1c;
-  border-radius: 12px;
-  padding: 0 16px;
-  height: 48px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  white-space: nowrap;
-  animation: pulse-stop-glow 2s infinite;
-  user-select: none;
+  border: 1px solid #b91c1c !important;
+  border-radius: 12px !important;
+  padding: 0 18px !important;
+  height: 52px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  font-family: var(--font-body) !important;
+  cursor: pointer !important;
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.3) !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  white-space: nowrap !important;
+  animation: pulse-stop-glow 2s infinite !important;
+  user-select: none !important;
+  box-sizing: border-box !important;
+  flex-shrink: 0 !important;
+  line-height: 1 !important;
 }
 
-.btn-stop:hover {
-  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.38);
+.btn-stop.hidden,
+.search-bar .btn-stop.hidden,
+button.btn-stop.hidden {
+  display: none !important;
 }
 
-.btn-stop:active {
-  transform: translateY(1px);
+.btn-stop:hover,
+.search-bar .btn-stop:hover,
+.search-bar button.btn-stop:hover,
+button.btn-stop:hover {
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.45) !important;
 }
 
-.btn-stop svg {
-  flex-shrink: 0;
-  fill: currentColor;
+.btn-stop:active,
+.search-bar .btn-stop:active,
+.search-bar button.btn-stop:active,
+button.btn-stop:active {
+  transform: translateY(1px) !important;
+}
+
+.btn-stop svg,
+.search-bar .btn-stop svg {
+  flex-shrink: 0 !important;
+  fill: currentColor !important;
+  width: 14px !important;
+  height: 14px !important;
+  display: inline-block !important;
+  vertical-align: middle !important;
+}
+
+/* Toolbar embedded stop buttons (Tabs 10 & 11) */
+.tool-iframe-toolbar .btn-stop {
+  height: 38px !important;
+  padding: 0 14px !important;
+  font-size: 13px !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.25) !important;
 }
 
 @keyframes pulse-stop-glow {
@@ -3990,3 +4075,4 @@ a:focus-visible,
     box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
   }
 }
+
