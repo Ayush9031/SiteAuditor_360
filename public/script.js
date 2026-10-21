@@ -44,6 +44,9 @@ function trackGtmEvent(eventName, params = {}) {
       ...params,
       timestamp: Date.now()
     });
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', eventName, params);
+    }
   } catch (e) {
     // Ignore tracking errors in headless/offline modes
   }
