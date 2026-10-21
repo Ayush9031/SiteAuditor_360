@@ -115,18 +115,56 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchAndAnalyze({ rawHtml });
   });
 
-  // API Call to Analyze Page (100% Un-cached Fresh Request)
+  let analyzeAbortController = null;
+
+  function stopAnalysis() {
+    if (analyzeAbortController) {
+      analyzeAbortController.abort();
+      analyzeAbortController = null;
+    }
+    const btnStopUrl = document.getElementById('btnStopUrlAnalyze');
+    const btnStopHtml = document.getElementById('btnStopHtmlAnalyze');
+    const btnUrl = document.getElementById('btnAnalyzeUrl');
+    const btnHtml = document.getElementById('btnAnalyzeHtml');
+
+    if (btnStopUrl) btnStopUrl.classList.add('hidden');
+    if (btnStopHtml) btnStopHtml.classList.add('hidden');
+    if (btnUrl) { btnUrl.disabled = false; btnUrl.innerHTML = '<i class="fa-solid fa-bolt"></i> Analyze & Generate Test Cases'; }
+    if (btnHtml) { btnHtml.disabled = false; btnHtml.innerHTML = '<i class="fa-solid fa-microchip"></i> Parse HTML & Generate Test Cases'; }
+    if (loadingState) loadingState.classList.add('hidden');
+
+    errorMessage.textContent = 'Analysis stopped by user.';
+    errorAlert.classList.remove('hidden');
+  }
+  window.stopAnalysis = stopAnalysis;
+  window.stopActiveAnalysis = stopAnalysis;
+
+  // API Call to Analyze Page (100% Un-cached Fresh Request with Safe JSON & Stop Support)
   async function fetchAndAnalyze(payload) {
     errorAlert.classList.add('hidden');
     resultsWorkspace.classList.add('hidden');
     loadingState.classList.remove('hidden');
 
+    const btnStopUrl = document.getElementById('btnStopUrlAnalyze');
+    const btnStopHtml = document.getElementById('btnStopHtmlAnalyze');
+    const btnUrl = document.getElementById('btnAnalyzeUrl');
+    const btnHtml = document.getElementById('btnAnalyzeHtml');
+
+    if (btnStopUrl) btnStopUrl.classList.remove('hidden');
+    if (btnStopHtml) btnStopHtml.classList.remove('hidden');
+    if (btnUrl) { btnUrl.disabled = true; btnUrl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing...'; }
+    if (btnHtml) { btnHtml.disabled = true; btnHtml.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Parsing...'; }
+
+    analyzeAbortController = new AbortController();
+
     try {
       const response = await fetch(`/api/analyze-page?_nocache=${Date.now()}`, {
         method: 'POST',
+        signal: analyzeAbortController.signal,
         cache: 'no-store',
         headers: {
           'Content-Type': 'application/json',
+          'Accept': 'application/json',
           'Cache-Control': 'no-cache, no-store, must-revalidate',
           'Pragma': 'no-cache',
           'Expires': '0'
@@ -134,7 +172,20 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify(payload)
       });
 
-      const data = await response.json();
+      const contentType = response.headers.get('content-type') || '';
+      const text = await response.text();
+      const trimmed = text.trim();
+
+      if (trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html') || (!contentType.includes('application/json') && trimmed.startsWith('<'))) {
+        throw new Error('Backend returned an HTML response instead of JSON. Ensure the Node.js backend server (server.js) is running on port 3000.');
+      }
+
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (pe) {
+        throw new Error(`Invalid JSON received: ${pe.message}`);
+      }
 
       if (!response.ok || !data.success) {
         throw new Error(data.error || 'Failed to analyze page');
@@ -144,10 +195,19 @@ document.addEventListener('DOMContentLoaded', () => {
       renderReport(currentReport);
 
     } catch (err) {
-      errorMessage.textContent = err.message;
+      if (err.name === 'AbortError') {
+        errorMessage.textContent = 'Analysis stopped by user.';
+      } else {
+        errorMessage.textContent = err.message;
+      }
       errorAlert.classList.remove('hidden');
     } finally {
+      analyzeAbortController = null;
       loadingState.classList.add('hidden');
+      if (btnStopUrl) btnStopUrl.classList.add('hidden');
+      if (btnStopHtml) btnStopHtml.classList.add('hidden');
+      if (btnUrl) { btnUrl.disabled = false; btnUrl.innerHTML = '<i class="fa-solid fa-bolt"></i> Analyze & Generate Test Cases'; }
+      if (btnHtml) { btnHtml.disabled = false; btnHtml.innerHTML = '<i class="fa-solid fa-microchip"></i> Parse HTML & Generate Test Cases'; }
     }
   }
 

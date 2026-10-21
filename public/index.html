@@ -366,6 +366,10 @@
     <div class="search-bar hero">
       <input id="urlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runFullAudit();}" />
       <button id="analyzeBtn" onclick="runFullAudit()">Analyze</button>
+      <button type="button" id="stopFullAuditBtn" class="btn-stop hidden" onclick="stopFullAudit()">
+        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+        <span>Stop</span>
+      </button>
     </div>
     <div class="test-selector" role="group" aria-label="Select audit tests">
       <label class="test-chip active" id="chipPagespeed" tabindex="0" role="checkbox" aria-checked="true">
@@ -742,6 +746,10 @@
     <div class="search-bar hero">
       <input id="pagespeedUrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSinglePagespeed();}" />
       <button id="pagespeedRunBtn" onclick="runSinglePagespeed()">Analyze PageSpeed</button>
+      <button type="button" id="pagespeedStopBtn" class="btn-stop hidden" onclick="stopSinglePagespeed()">
+        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+        <span>Stop</span>
+      </button>
     </div>
   </div>
 
@@ -812,6 +820,10 @@
         <option value="10000">Full (10,000)</option>
       </select>
       <button id="deadlinksRunBtn" onclick="runSingleDeadlinks()">Crawl Links</button>
+      <button type="button" id="deadlinksStopBtn" class="btn-stop hidden" onclick="stopSingleDeadlinks()">
+        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+        <span>Stop Crawl</span>
+      </button>
     </div>
   </div>
 
@@ -849,6 +861,10 @@
     <div class="search-bar hero">
       <input id="a11yClassicUrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleA11yClassic();}" />
       <button id="a11yClassicRunBtn" onclick="runSingleA11yClassic()">Analyze Accessibility</button>
+      <button type="button" id="a11yClassicStopBtn" class="btn-stop hidden" onclick="stopSingleA11yClassic()">
+        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+        <span>Stop Audit</span>
+      </button>
     </div>
   </div>
 
@@ -881,6 +897,10 @@
     <div class="search-bar hero">
       <input id="w3cUrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleW3c();}" />
       <button id="w3cRunBtn" onclick="runSingleW3c()">Validate Markup</button>
+      <button type="button" id="w3cStopBtn" class="btn-stop hidden" onclick="stopSingleW3c()">
+        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+        <span>Stop Validation</span>
+      </button>
     </div>
   </div>
 
@@ -925,6 +945,10 @@
     <div class="search-bar hero">
       <input id="securityUrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleSecurity();}" />
       <button id="securityRunBtn" onclick="runSingleSecurity()">Scan Security</button>
+      <button type="button" id="securityStopBtn" class="btn-stop hidden" onclick="stopSingleSecurity()">
+        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+        <span>Stop Scan</span>
+      </button>
     </div>
   </div>
 
@@ -958,6 +982,10 @@
     <div class="search-bar hero">
       <input id="a11y2UrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runAccessibilityTest2();}" />
       <button id="a11y2RunBtn" onclick="runAccessibilityTest2()">Run Accessibility Test</button>
+      <button type="button" id="a11y2StopBtn" class="btn-stop hidden" onclick="stopAccessibilityTest2()">
+        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+        <span>Stop Test</span>
+      </button>
     </div>
     
     <div class="a11y2-url-tips">
@@ -1174,6 +1202,10 @@
     <div class="search-bar hero sec-search-bar">
       <input id="secHeadersUrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSecurityHeadersScan();}" />
       <button id="secHeadersRunBtn" onclick="runSecurityHeadersScan()">Scan</button>
+      <button type="button" id="secHeadersStopBtn" class="btn-stop hidden" onclick="stopSecurityHeadersScan()">
+        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+        <span>Stop Scan</span>
+      </button>
     </div>
 
     <div class="sec-options-row">
@@ -1338,6 +1370,10 @@
     <div class="search-bar hero sec-search-bar">
       <input id="singleSeoUrl" type="text" placeholder="Enter website URL (e.g. https://example.com)" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleSeo();}" />
       <button id="btnRunSeo" onclick="runSingleSeo()">Run SEO Audit</button>
+      <button type="button" id="btnStopSeo" class="btn-stop hidden" onclick="stopSingleSeo()">
+        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+        <span>Stop Audit</span>
+      </button>
     </div>
   </div>
 
@@ -1838,8 +1874,9 @@
           <span id="ieBtnLabel">Launch Audit</span>
           <div id="ieBtnLoader" class="spinner small hidden" style="border-width:2px; width:16px; height:16px; margin:0; flex-shrink:0;"></div>
         </button>
-        <button type="button" id="ieBtnCancel" class="btn-secondary hidden" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5;">
-          Cancel Scan
+        <button type="button" id="ieBtnCancel" class="btn-stop hidden" onclick="stopIeScan()">
+          <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+          <span>Stop Audit</span>
         </button>
       </div>
 
@@ -2011,6 +2048,19 @@
 <!-- TAB 11: SEO METADATA FETCHER & COMPARATOR                         -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section class="container multi-tool-view hidden" id="seoComparatorView" style="max-width: min(98vw, 1780px); width: 100%; padding: 0 16px 16px; margin: 0 auto;">
+  <div class="tool-iframe-toolbar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding:10px 16px; background:var(--color-surface); border:1px solid var(--color-border); border-radius:12px;">
+    <div style="display:flex; align-items:center; gap:8px;">
+      <span style="font-size:16px;">🔍</span>
+      <strong style="font-size:14px; color:var(--color-text);">SEO Meta Inspector &amp; Staging Comparator</strong>
+      <span class="status-badge" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; font-size:11px;">Active</span>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" id="seoComparatorStopBtn" class="btn-stop" onclick="stopSeoComparator()">
+        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+        <span>Stop / Reset</span>
+      </button>
+    </div>
+  </div>
   <iframe id="seoComparatorIframe" src="/seo-meta-comparator/" style="width: 100%; min-height: 480px; height: 500px; border: none; display: block; background: transparent; transition: height 0.2s ease; overflow: hidden;" title="SEO Metadata Fetcher and Comparator"></iframe>
 </section>
 
@@ -2018,6 +2068,19 @@
 <!-- TAB 12: AUTOMATED WEB TESTCASE GENERATOR (PRO STUDIO)            -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section class="container multi-tool-view hidden" id="testcaseGenView" style="max-width: min(98vw, 1780px); width: 100%; padding: 0 16px 16px; margin: 0 auto;">
+  <div class="tool-iframe-toolbar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding:10px 16px; background:var(--color-surface); border:1px solid var(--color-border); border-radius:12px;">
+    <div style="display:flex; align-items:center; gap:8px;">
+      <span style="font-size:16px;">🧪</span>
+      <strong style="font-size:14px; color:var(--color-text);">Automated Web Testcase Generator</strong>
+      <span class="status-badge" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; font-size:11px;">Active</span>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" id="testcaseGenStopBtn" class="btn-stop" onclick="stopTestcaseGenerator()">
+        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+        <span>Stop / Reset</span>
+      </button>
+    </div>
+  </div>
   <iframe id="testcaseGenIframe" src="/qa-testcase-generator/" style="width: 100%; min-height: 480px; height: 500px; border: none; display: block; background: transparent; transition: height 0.2s ease; overflow: hidden;" title="Automated Web Testcase Generator"></iframe>
 </section>
 </main><!-- /mainAppContent -->

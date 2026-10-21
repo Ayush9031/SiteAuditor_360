@@ -61,5 +61,29 @@
     height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <!-- End Google Tag Manager (noscript) -->
     <div id="root"></div>
+    <script>
+      (function() {
+        const activeControllers = new Set();
+        const origFetch = window.fetch;
+        window.fetch = function(...args) {
+          const controller = new AbortController();
+          activeControllers.add(controller);
+          let [resource, config = {}] = args;
+          if (!config.signal) {
+            config = { ...config, signal: controller.signal };
+          }
+          return origFetch(resource, config).finally(() => {
+            activeControllers.delete(controller);
+          });
+        };
+        window.stopActiveComparison = function() {
+          activeControllers.forEach(c => {
+            try { c.abort(); } catch (_) {}
+          });
+          activeControllers.clear();
+          console.log('[SEO Comparator] Active comparison aborted.');
+        };
+      })();
+    </script>
   </body>
 </html>

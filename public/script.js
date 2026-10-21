@@ -24,6 +24,278 @@ function trackGtmEvent(eventName, params = {}) {
 
 let eventSource = null;
 
+// Google PageSpeed client API key fallback (FREE - 25,000 queries/day)
+const CLIENT_PSI_API_KEY = "AIzaSyAx5fZ3XPk9hTxkXlGe5N32NIo85aU9XXI";
+
+// Safe JSON fetch wrapper that guards against HTML error pages (e.g. Cloudflare Pages 404/SPA fallbacks)
+async function safeFetchJson(url, options = {}) {
+  const res = await fetch(url, options);
+  const contentType = (res.headers.get("content-type") || "").toLowerCase();
+  const text = await res.text();
+  const trimmed = text.trim();
+
+  if (trimmed.startsWith("<!DOCTYPE") || trimmed.startsWith("<html") || (!contentType.includes("application/json") && trimmed.startsWith("<"))) {
+    throw new Error("Server returned an HTML page instead of API JSON data. Ensure the backend server is running.");
+  }
+
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (err) {
+    throw new Error(`Invalid JSON received from server: ${err.message}`);
+  }
+
+  if (!res.ok) {
+    throw new Error(data.error || data.message || `Request failed with HTTP status ${res.status}`);
+  }
+
+  return data;
+}
+
+// Transform Google PageSpeed Insights REST API response to SiteAuditor 360 data format
+function formatPsiResult(apiData, strategy) {
+  const lighthouseResult = apiData.lighthouseResult || {};
+  const audits = lighthouseResult.audits || {};
+  const categories = lighthouseResult.categories || {};
+
+  const scoreToStatus = (score) => {
+    if (score === null || score === undefined) return "average";
+    if (score >= 0.9) return "good";
+    if (score >= 0.5) return "average";
+    return "poor";
+  };
+
+  const getMetric = (id) => {
+    const a = audits[id];
+    if (!a) return null;
+    return { value: a.numericValue, displayValue: a.displayValue, status: scoreToStatus(a.score) };
+  };
+
+  const crux = apiData.loadingExperience?.metrics || {};
+  const cruxCategory = (key) => {
+    const m = crux[key];
+    if (!m) return null;
+    return { percentile: m.percentile, category: m.category?.toLowerCase() || "average" };
+  };
+
+  return {
+    scores: {
+      performance: Math.round((categories.performance?.score || 0) * 100),
+      accessibility: Math.round((categories.accessibility?.score || 0) * 100),
+      bestPractices: Math.round((categories["best-practices"]?.score || 0) * 100),
+      seo: Math.round((categories.seo?.score || 0) * 100),
+    },
+    coreWebVitals: {
+      fcp: getMetric("first-contentful-paint"),
+      lcp: getMetric("largest-contentful-paint"),
+      tbt: getMetric("total-blocking-time"),
+      cls: getMetric("cumulative-layout-shift"),
+      speedIndex: getMetric("speed-index"),
+      inp: getMetric("interaction-to-next-paint")
+    },
+    cruxData: {
+      overallCategory: apiData.loadingExperience?.overall_category || null,
+      fcp: cruxCategory("FIRST_CONTENTFUL_PAINT_MS"),
+      lcp: cruxCategory("LARGEST_CONTENTFUL_PAINT_MS"),
+      cls: cruxCategory("CUMULATIVE_LAYOUT_SHIFT_SCORE"),
+      inp: cruxCategory("INTERACTION_TO_NEXT_PAINT"),
+      ttfb: cruxCategory("EXPERIMENTAL_TIME_TO_FIRST_BYTE")
+    },
+    opportunities: Object.values(audits || {})
+      .filter(a => a.details && a.details.type === "opportunity" && a.score !== null && a.score < 1)
+      .sort((a, b) => (a.score || 0) - (b.score || 0))
+      .map(a => ({ title: a.title, description: a.description, savings: a.displayValue || "N/A" }))
+  };
+}
+
+// ─── GLOBAL ABORT CONTROLLERS & STOP HANDLERS ───
+let pagespeedAbortController = null;
+let a11yClassicAbortController = null;
+let w3cAbortController = null;
+let a11y2AbortController = null;
+let secHeadersAbortController = null;
+let seoAbortController = null;
+
+function stopSinglePagespeed() {
+  if (pagespeedAbortController) {
+    pagespeedAbortController.abort();
+    pagespeedAbortController = null;
+  }
+  const loader = document.getElementById("pagespeedLoader");
+  if (loader) loader.classList.add("hidden");
+  const stopBtn = document.getElementById("pagespeedStopBtn");
+  if (stopBtn) stopBtn.classList.add("hidden");
+  const btn = document.getElementById("pagespeedRunBtn");
+  if (btn) { btn.disabled = false; btn.textContent = "Analyze PageSpeed"; }
+  const mobileStatus = document.getElementById("singleMobileStatus");
+  const desktopStatus = document.getElementById("singleDesktopStatus");
+  if (mobileStatus) { mobileStatus.textContent = "⏹ Halted"; mobileStatus.style.color = "var(--color-orange)"; }
+  if (desktopStatus) { desktopStatus.textContent = "⏹ Halted"; desktopStatus.style.color = "var(--color-orange)"; }
+}
+
+function stopSingleDeadlinks() {
+  if (eventSource) {
+    eventSource.close();
+    eventSource = null;
+  }
+  const btn = document.getElementById("deadlinksRunBtn");
+  if (btn) { btn.disabled = false; btn.textContent = "Crawl Links"; }
+  const stopBtn = document.getElementById("deadlinksStopBtn");
+  if (stopBtn) stopBtn.classList.add("hidden");
+  const statusEls = [document.getElementById("crawlerStatusText"), document.getElementById("singleCrawlerStatusText")].filter(Boolean);
+  statusEls.forEach(el => {
+    el.textContent = "⏹ Crawl stopped by user.";
+    el.style.color = "var(--color-orange)";
+    el.style.animation = "none";
+  });
+}
+
+function stopSingleA11yClassic() {
+  if (a11yClassicAbortController) {
+    a11yClassicAbortController.abort();
+    a11yClassicAbortController = null;
+  }
+  const loader = document.getElementById("a11yClassicLoader");
+  if (loader) loader.classList.add("hidden");
+  const stopBtn = document.getElementById("a11yClassicStopBtn");
+  if (stopBtn) stopBtn.classList.add("hidden");
+  const btn = document.getElementById("a11yClassicRunBtn");
+  if (btn) { btn.disabled = false; btn.textContent = "Analyze Accessibility"; }
+}
+
+function stopSingleW3c() {
+  if (w3cAbortController) {
+    w3cAbortController.abort();
+    w3cAbortController = null;
+  }
+  const loader = document.getElementById("w3cLoader");
+  if (loader) loader.classList.add("hidden");
+  const stopBtn = document.getElementById("w3cStopBtn");
+  if (stopBtn) stopBtn.classList.add("hidden");
+  const btn = document.getElementById("w3cRunBtn");
+  if (btn) { btn.disabled = false; btn.textContent = "Validate Markup"; }
+  const statusBadges = [document.getElementById("w3cStatusBadge"), document.getElementById("singleW3cStatusBadge")].filter(Boolean);
+  statusBadges.forEach(el => { el.textContent = "⏹ Stopped"; el.className = "status-badge"; });
+}
+
+function stopSingleSecurity() {
+  if (securityEventSource) {
+    securityEventSource.close();
+    securityEventSource = null;
+  }
+  const btn = document.getElementById("securityRunBtn");
+  if (btn) { btn.disabled = false; btn.textContent = "Scan Security"; }
+  const stopBtn = document.getElementById("securityStopBtn");
+  if (stopBtn) stopBtn.classList.add("hidden");
+  const statusEls = [document.getElementById("securityStatusText"), document.getElementById("singleSecurityStatusText")].filter(Boolean);
+  statusEls.forEach(el => {
+    el.textContent = "⏹ Security scan stopped by user.";
+    el.style.color = "var(--color-orange)";
+  });
+}
+
+function stopAccessibilityTest2() {
+  if (a11y2AbortController) {
+    a11y2AbortController.abort();
+    a11y2AbortController = null;
+  }
+  const loader = document.getElementById("a11y2Loader");
+  if (loader) loader.classList.add("hidden");
+  const stopBtn = document.getElementById("a11y2StopBtn");
+  if (stopBtn) stopBtn.classList.add("hidden");
+  const runBtn = document.getElementById("a11y2RunBtn");
+  if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Run Accessibility Test"; }
+  const errorBanner = document.getElementById("a11y2Error");
+  if (errorBanner) {
+    errorBanner.classList.remove("hidden");
+    const errMsg = document.getElementById("a11y2ErrorMsg");
+    if (errMsg) errMsg.textContent = "Accessibility test stopped by user.";
+  }
+}
+
+function stopSecurityHeadersScan() {
+  if (secHeadersAbortController) {
+    secHeadersAbortController.abort();
+    secHeadersAbortController = null;
+  }
+  const loader = document.getElementById("secHeadersLoader");
+  if (loader) loader.classList.add("hidden");
+  const stopBtn = document.getElementById("secHeadersStopBtn");
+  if (stopBtn) stopBtn.classList.add("hidden");
+  const runBtn = document.getElementById("secHeadersRunBtn");
+  if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan"; }
+  const errorBanner = document.getElementById("secHeadersError");
+  if (errorBanner) {
+    errorBanner.classList.remove("hidden");
+    const errMsg = document.getElementById("secErrorMsg");
+    if (errMsg) errMsg.textContent = "Security headers scan stopped by user.";
+    const errTitle = document.getElementById("secErrorTitle");
+    if (errTitle) errTitle.textContent = "Scan Halted";
+  }
+}
+
+function stopSingleSeo() {
+  if (seoAbortController) {
+    seoAbortController.abort();
+    seoAbortController = null;
+  }
+  const loader = document.getElementById("seoLoading");
+  if (loader) loader.classList.add("hidden");
+  const stopBtn = document.getElementById("btnStopSeo");
+  if (stopBtn) stopBtn.classList.add("hidden");
+  const runBtn = document.getElementById("btnRunSeo");
+  if (runBtn) {
+    runBtn.disabled = false;
+    runBtn.innerHTML = '<span>Run SEO Audit</span><svg class="btn-arrow" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
+  }
+}
+
+function stopSeoComparator() {
+  const iframe = document.getElementById("seoComparatorIframe");
+  if (iframe) {
+    try {
+      if (iframe.contentWindow && typeof iframe.contentWindow.stopActiveComparison === 'function') {
+        iframe.contentWindow.stopActiveComparison();
+      } else {
+        iframe.src = iframe.src;
+      }
+    } catch (_) {
+      iframe.src = iframe.src;
+    }
+  }
+}
+
+function stopTestcaseGenerator() {
+  const iframe = document.getElementById("testcaseGenIframe");
+  if (iframe) {
+    try {
+      if (iframe.contentWindow && typeof iframe.contentWindow.stopActiveAnalysis === 'function') {
+        iframe.contentWindow.stopActiveAnalysis();
+      } else {
+        iframe.src = iframe.src;
+      }
+    } catch (_) {
+      iframe.src = iframe.src;
+    }
+  }
+}
+
+function stopFullAudit() {
+  stopSinglePagespeed();
+  stopSingleDeadlinks();
+  stopSingleA11yClassic();
+  stopSingleW3c();
+  stopSingleSecurity();
+  const stopBtn = document.getElementById("stopFullAuditBtn");
+  if (stopBtn) stopBtn.classList.add("hidden");
+  const analyzeBtn = document.getElementById("analyzeBtn");
+  if (analyzeBtn) {
+    analyzeBtn.disabled = false;
+    analyzeBtn.textContent = "Analyze";
+  }
+}
+
+
 // ─── ACCESSIBILITY & KEYBOARD NAVIGATION (ENTER, TAB, ARROWS, ESCAPE) ───
 document.addEventListener("DOMContentLoaded", () => {
   // 1. Enter key support on all tool inputs
@@ -331,6 +603,14 @@ async function runFullAudit() {
   document.getElementById("results").classList.remove("hidden");
   document.getElementById("loader").classList.add("hidden");
 
+  const stopBtn = document.getElementById("stopFullAuditBtn");
+  const analyzeBtn = document.getElementById("analyzeBtn");
+  if (stopBtn) stopBtn.classList.remove("hidden");
+  if (analyzeBtn) {
+    analyzeBtn.disabled = true;
+    analyzeBtn.textContent = "Auditing...";
+  }
+
   // Run audits concurrently for maximum performance
   const parallelTasks = [];
 
@@ -356,8 +636,16 @@ async function runFullAudit() {
     startSecurityScan(url);
   }
 
-  if (parallelTasks.length > 0) {
-    await Promise.allSettled(parallelTasks);
+  try {
+    if (parallelTasks.length > 0) {
+      await Promise.allSettled(parallelTasks);
+    }
+  } finally {
+    if (stopBtn) stopBtn.classList.add("hidden");
+    if (analyzeBtn) {
+      analyzeBtn.disabled = false;
+      analyzeBtn.textContent = "Analyze";
+    }
   }
 }
 
@@ -384,7 +672,7 @@ function resetPanel(prefix) {
   });
 }
 
-async function fetchPageSpeedForPanel(url, strategy) {
+async function fetchPageSpeedForPanel(url, strategy, signal = null) {
   const cap = strategy.charAt(0).toUpperCase() + strategy.slice(1);
   const statusEls = [
     document.getElementById(`${strategy}Status`),
@@ -397,26 +685,35 @@ async function fetchPageSpeedForPanel(url, strategy) {
   });
 
   try {
-    const res = await fetch("/pagespeed?url=" + encodeURIComponent(url) + "&strategy=" + strategy + "&_t=" + Date.now());
-
-    if (!res.ok) {
-      let errMsg = "Server error " + res.status;
-      try { const d = await res.json(); errMsg = d.error || errMsg; } catch (_) { }
-      console.error("PageSpeed " + strategy + ":", errMsg);
-      statusEls.forEach(el => {
-        el.textContent = "❌ Failed";
-        el.style.color = "var(--color-red)";
-      });
-      return;
+    let data = null;
+    try {
+      data = await safeFetchJson(`/pagespeed?url=${encodeURIComponent(url)}&strategy=${strategy}&_t=${Date.now()}`, { signal });
+    } catch (endpointErr) {
+      if (endpointErr.name === 'AbortError') throw endpointErr;
+      console.warn(`Local /pagespeed endpoint failed or returned non-JSON (${endpointErr.message}). Falling back to Google PageSpeed Insights REST API...`);
+      // Direct client fallback to Google PageSpeed Insights API
+      const directUrl = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(url)}&strategy=${strategy}&category=performance&category=accessibility&category=best-practices&category=seo&key=${CLIENT_PSI_API_KEY}`;
+      const directRes = await fetch(directUrl, { signal });
+      const directJson = await directRes.json();
+      if (!directRes.ok || !directJson.lighthouseResult) {
+        throw new Error(directJson.error?.message || "Google PageSpeed API request failed");
+      }
+      data = formatPsiResult(directJson, strategy);
     }
 
-    const data = await res.json();
     renderPanel(strategy, data);
     statusEls.forEach(el => {
       el.textContent = "✅ Done";
       el.style.color = "var(--color-green)";
     });
   } catch (e) {
+    if (e.name === 'AbortError') {
+      statusEls.forEach(el => {
+        el.textContent = "⏹ Halted";
+        el.style.color = "var(--color-orange)";
+      });
+      return;
+    }
     console.error("PageSpeed " + strategy + " error:", e);
     statusEls.forEach(el => {
       el.textContent = "❌ Error";
@@ -576,6 +873,10 @@ function startCrawler(url) {
 
     if (data.type === 'done') {
       eventSource.close();
+      const deadlinksStopBtn = document.getElementById("deadlinksStopBtn");
+      if (deadlinksStopBtn) deadlinksStopBtn.classList.add("hidden");
+      const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
+      if (deadlinksRunBtn) { deadlinksRunBtn.disabled = false; deadlinksRunBtn.textContent = "Crawl Links"; }
       statusEls.forEach(el => {
         el.textContent = "✅ Crawl Complete — " + data.totalChecked + " links checked, " + data.brokenFound + " broken";
         el.style.color = "var(--color-green)";
@@ -587,6 +888,10 @@ function startCrawler(url) {
 
     if (data.type === 'error') {
       eventSource.close();
+      const deadlinksStopBtn = document.getElementById("deadlinksStopBtn");
+      if (deadlinksStopBtn) deadlinksStopBtn.classList.add("hidden");
+      const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
+      if (deadlinksRunBtn) { deadlinksRunBtn.disabled = false; deadlinksRunBtn.textContent = "Crawl Links"; }
       statusEls.forEach(el => {
         el.textContent = `❌ Crawl Error: ${data.message}`;
         el.style.color = "var(--color-red)";
@@ -597,8 +902,12 @@ function startCrawler(url) {
 
   eventSource.onerror = () => {
     eventSource.close();
+    const deadlinksStopBtn = document.getElementById("deadlinksStopBtn");
+    if (deadlinksStopBtn) deadlinksStopBtn.classList.add("hidden");
+    const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
+    if (deadlinksRunBtn) { deadlinksRunBtn.disabled = false; deadlinksRunBtn.textContent = "Crawl Links"; }
     statusEls.forEach(el => {
-      el.textContent = "❌ Connection lost";
+      el.textContent = "❌ Crawler requires Node.js server (npm start).";
       el.style.color = "var(--color-red)";
       el.style.animation = "none";
     });
@@ -624,15 +933,14 @@ function safeEscapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-async function fetchAccessibility(url) {
+async function fetchAccessibility(url, signal = null) {
   const summaryTargets = [
     document.getElementById("waveSummary"),
     document.getElementById("singleWaveSummary")
   ].filter(Boolean);
 
   try {
-    const res = await fetch(`/api/accessibility?url=${encodeURIComponent(url)}&_t=${Date.now()}`);
-    const data = await res.json();
+    const data = await safeFetchJson(`/api/accessibility?url=${encodeURIComponent(url)}&_t=${Date.now()}`, { signal });
 
     if (data.error) {
       summaryTargets.forEach(el => {
@@ -650,6 +958,14 @@ async function fetchAccessibility(url) {
     });
 
   } catch (e) {
+    if (e.name === 'AbortError') {
+      summaryTargets.forEach(el => {
+        el.innerHTML = `<div style="padding:16px; background:#fef3c7; border:1px solid #fde68a; border-radius:10px; color:#92400e;">
+          <strong>Halted:</strong> Accessibility audit stopped by user.
+        </div>`;
+      });
+      return;
+    }
     console.warn("Axe-Core error", e);
     summaryTargets.forEach(el => {
       el.innerHTML = `<div style="padding:20px; background:#fef2f2; border:1px solid #fecaca; border-radius:10px; color:#b91c1c;">
@@ -1267,7 +1583,7 @@ function copyWaveSummaryReport(containerId) {
 }
 
 // ─── W3C VALIDATION ───
-async function runW3C(url) {
+async function runW3C(url, signal = null) {
   const statusTexts = [document.getElementById("w3cStatusText"), document.getElementById("singleW3cStatusText")].filter(Boolean);
   const statusBadges = [document.getElementById("w3cStatusBadge"), document.getElementById("singleW3cStatusBadge")].filter(Boolean);
   const totalEls = [document.getElementById("w3cCountTotal"), document.getElementById("singleW3cCountTotal")].filter(Boolean);
@@ -1276,8 +1592,31 @@ async function runW3C(url) {
   const issueContainers = [document.getElementById("w3cIssues"), document.getElementById("singleW3cIssues")].filter(Boolean);
 
   try {
-    const res = await fetch(`/api/w3c?url=${encodeURIComponent(url)}&_t=${Date.now()}`);
-    const data = await res.json();
+    let data = null;
+    try {
+      data = await safeFetchJson(`/api/w3c?url=${encodeURIComponent(url)}&_t=${Date.now()}`, { signal });
+    } catch (apiErr) {
+      if (apiErr.name === 'AbortError' || signal?.aborted) throw apiErr;
+      // Fallback directly to official W3C Nu HTML Checker browser-accessible endpoint
+      const directUrl = `https://validator.w3.org/nu/?out=json&doc=${encodeURIComponent(url)}`;
+      const directData = await safeFetchJson(directUrl, { signal });
+      const msgs = Array.isArray(directData.messages) ? directData.messages : [];
+      const errors = msgs.filter(m => m.type === "error");
+      const warnings = msgs.filter(m => m.type === "info");
+      data = {
+        summary: {
+          total: msgs.length,
+          errors: errors.length,
+          warnings: warnings.length
+        },
+        issues: msgs.map(m => ({
+          type: m.type,
+          message: m.message,
+          line: m.lastLine || "N/A",
+          extract: m.extract || ""
+        }))
+      };
+    }
     
     statusTexts.forEach(el => {
       el.textContent = "✅ Scan Complete";
@@ -1329,6 +1668,17 @@ async function runW3C(url) {
     }
 
   } catch(e) {
+    if (e.name === 'AbortError' || signal?.aborted) {
+      statusTexts.forEach(el => {
+        el.textContent = "⏹ Validation Stopped";
+        el.style.color = "var(--color-orange)";
+      });
+      statusBadges.forEach(el => {
+        el.textContent = "⏹ Stopped";
+        el.className = "status-badge";
+      });
+      return;
+    }
     console.error("W3C error", e);
     statusTexts.forEach(el => {
       el.textContent = "❌ Validation Failed";
@@ -1339,7 +1689,7 @@ async function runW3C(url) {
       el.className = "status-badge";
     });
     issueContainers.forEach(el => {
-      el.innerHTML = "<p style='color:var(--color-red); padding:16px;'>Could not connect to W3C API.</p>";
+      el.innerHTML = `<p style='color:var(--color-red); padding:16px;'>Could not connect to W3C API: ${e.message || 'Validation request failed'}</p>`;
     });
   }
 }
@@ -1348,7 +1698,15 @@ async function runW3C(url) {
 let securityEventSource = null;
 
 function startSecurityScan(url) {
-  if (securityEventSource) securityEventSource.close();
+  if (securityEventSource) {
+    securityEventSource.close();
+    securityEventSource = null;
+  }
+  const stopBtn = document.getElementById("securityStopBtn");
+  if (stopBtn) stopBtn.classList.remove("hidden");
+  const runBtn = document.getElementById("securityRunBtn");
+  if (runBtn) { runBtn.disabled = true; runBtn.textContent = "Scanning..."; }
+
   securityEventSource = new EventSource("/api/security?url=" + encodeURIComponent(url));
 
   const scoreTexts = [document.getElementById("securityScoreText"), document.getElementById("singleSecurityScoreText")].filter(Boolean);
@@ -1357,7 +1715,12 @@ function startSecurityScan(url) {
   const empties = [document.getElementById("securityEmptyState"), document.getElementById("singleSecurityEmptyState")].filter(Boolean);
 
   securityEventSource.onmessage = function(e) {
-    const data = JSON.parse(e.data);
+    let data;
+    try {
+      data = JSON.parse(e.data);
+    } catch (_) {
+      return;
+    }
 
     if (data.type === 'status') {
       statusEls.forEach(el => el.textContent = data.message);
@@ -1388,6 +1751,9 @@ function startSecurityScan(url) {
 
     if (data.type === 'done') {
       securityEventSource.close();
+      securityEventSource = null;
+      if (stopBtn) stopBtn.classList.add("hidden");
+      if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan Security"; }
       statusEls.forEach(el => {
         el.textContent = "✅ Scan Complete.";
         el.style.color = "var(--color-green)";
@@ -1401,7 +1767,7 @@ function startSecurityScan(url) {
         else el.style.color = "var(--color-red)";
       });
 
-      if (data.findings.length === 0) {
+      if (data.findings && data.findings.length === 0) {
         empties.forEach(el => {
           el.textContent = "No vulnerabilities found! 🎉";
           el.style.display = "block";
@@ -1411,6 +1777,9 @@ function startSecurityScan(url) {
 
     if (data.type === 'error') {
       securityEventSource.close();
+      securityEventSource = null;
+      if (stopBtn) stopBtn.classList.add("hidden");
+      if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan Security"; }
       statusEls.forEach(el => {
         el.textContent = "❌ Error: " + data.message;
         el.style.color = "var(--color-red)";
@@ -1419,9 +1788,14 @@ function startSecurityScan(url) {
   };
 
   securityEventSource.onerror = function() {
-    securityEventSource.close();
+    if (securityEventSource) {
+      securityEventSource.close();
+      securityEventSource = null;
+    }
+    if (stopBtn) stopBtn.classList.add("hidden");
+    if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan Security"; }
     statusEls.forEach(el => {
-      el.textContent = "❌ Connection lost.";
+      el.textContent = "❌ Connection lost. (Security scanner requires a running backend server. Run 'npm start' locally).";
       el.style.color = "var(--color-red)";
     });
   };
@@ -1446,6 +1820,7 @@ async function runSinglePagespeed() {
   const loader = document.getElementById("pagespeedLoader");
   const results = document.getElementById("pagespeedResults");
   const btn = document.getElementById("pagespeedRunBtn");
+  const stopBtn = document.getElementById("pagespeedStopBtn");
 
   if (loader) loader.classList.remove("hidden");
   if (results) results.classList.add("hidden");
@@ -1453,6 +1828,7 @@ async function runSinglePagespeed() {
     btn.disabled = true;
     btn.textContent = "Analyzing...";
   }
+  if (stopBtn) stopBtn.classList.remove("hidden");
 
   resetPanel("mobile");
   resetPanel("desktop");
@@ -1462,12 +1838,16 @@ async function runSinglePagespeed() {
   if (mobileStatus) { mobileStatus.textContent = "⏳ Scanning..."; mobileStatus.style.color = "var(--color-blue)"; }
   if (desktopStatus) { desktopStatus.textContent = "⏳ Waiting..."; desktopStatus.style.color = "var(--color-blue)"; }
 
+  pagespeedAbortController = new AbortController();
+
   try {
     await Promise.allSettled([
-      fetchPageSpeedForPanel(url, "mobile"),
-      fetchPageSpeedForPanel(url, "desktop")
+      fetchPageSpeedForPanel(url, "mobile", pagespeedAbortController.signal),
+      fetchPageSpeedForPanel(url, "desktop", pagespeedAbortController.signal)
     ]);
   } finally {
+    if (stopBtn) stopBtn.classList.add("hidden");
+    pagespeedAbortController = null;
     if (loader) loader.classList.add("hidden");
     if (results) results.classList.remove("hidden");
     if (btn) {
@@ -1497,6 +1877,14 @@ function runSingleDeadlinks() {
 
   const results = document.getElementById("deadlinksResults");
   if (results) results.classList.remove("hidden");
+
+  const deadlinksStopBtn = document.getElementById("deadlinksStopBtn");
+  if (deadlinksStopBtn) deadlinksStopBtn.classList.remove("hidden");
+  const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
+  if (deadlinksRunBtn) {
+    deadlinksRunBtn.disabled = true;
+    deadlinksRunBtn.textContent = "Crawling...";
+  }
 
   // Reset crawler UI
   const singleTbody = document.getElementById("singleCrawlerTableBody");
@@ -1552,6 +1940,7 @@ async function runSingleA11yClassic() {
   const loader = document.getElementById("a11yClassicLoader");
   const results = document.getElementById("a11yClassicResults");
   const btn = document.getElementById("a11yClassicRunBtn");
+  const stopBtn = document.getElementById("a11yClassicStopBtn");
 
   if (loader) loader.classList.remove("hidden");
   if (results) results.classList.add("hidden");
@@ -1559,10 +1948,15 @@ async function runSingleA11yClassic() {
     btn.disabled = true;
     btn.textContent = "Auditing...";
   }
+  if (stopBtn) stopBtn.classList.remove("hidden");
+
+  a11yClassicAbortController = new AbortController();
 
   try {
-    await fetchAccessibility(url);
+    await fetchAccessibility(url, a11yClassicAbortController.signal);
   } finally {
+    if (stopBtn) stopBtn.classList.add("hidden");
+    a11yClassicAbortController = null;
     if (loader) loader.classList.add("hidden");
     if (results) results.classList.remove("hidden");
     if (btn) {
@@ -1587,6 +1981,7 @@ async function runSingleW3c() {
   const loader = document.getElementById("w3cLoader");
   const results = document.getElementById("w3cResults");
   const btn = document.getElementById("w3cRunBtn");
+  const stopBtn = document.getElementById("w3cStopBtn");
 
   if (loader) loader.classList.remove("hidden");
   if (results) results.classList.add("hidden");
@@ -1594,10 +1989,15 @@ async function runSingleW3c() {
     btn.disabled = true;
     btn.textContent = "Validating...";
   }
+  if (stopBtn) stopBtn.classList.remove("hidden");
+
+  w3cAbortController = new AbortController();
 
   try {
-    await runW3C(url);
+    await runW3C(url, w3cAbortController.signal);
   } finally {
+    if (stopBtn) stopBtn.classList.add("hidden");
+    w3cAbortController = null;
     if (loader) loader.classList.add("hidden");
     if (results) results.classList.remove("hidden");
     if (btn) {
@@ -1775,12 +2175,14 @@ async function runAccessibilityTest2() {
   const results = document.getElementById("a11y2Results");
   const errorBanner = document.getElementById("a11y2Error");
   const runBtn = document.getElementById("a11y2RunBtn");
+  const stopBtn = document.getElementById("a11y2StopBtn");
 
   loader.classList.remove("hidden");
   results.classList.add("hidden");
   errorBanner.classList.add("hidden");
   runBtn.disabled = true;
   runBtn.textContent = "Scanning...";
+  if (stopBtn) stopBtn.classList.remove("hidden");
 
   // Progressive Step Simulation
   const setStepState = (stepId, state) => {
@@ -1814,8 +2216,10 @@ async function runAccessibilityTest2() {
     setStepState("step5", "active");
   }, 1800);
 
+  a11y2AbortController = new AbortController();
+
   try {
-    const response = await fetch(`/api/accessibility2/scan?url=${encodeURIComponent(url)}&_t=${Date.now()}`);
+    const data = await safeFetchJson(`/api/accessibility2/scan?url=${encodeURIComponent(url)}&_t=${Date.now()}`, { signal: a11y2AbortController.signal });
     clearTimeout(progressTimer1);
     clearTimeout(progressTimer2);
     clearTimeout(progressTimer3);
@@ -1826,16 +2230,6 @@ async function runAccessibilityTest2() {
     setStepState("step4", "done");
     setStepState("step5", "done");
 
-    if (!response.ok) {
-      let errMsg = `Scan failed with status ${response.status}`;
-      try {
-        const errJson = await response.json();
-        errMsg = errJson.error || errMsg;
-      } catch (_) {}
-      throw new Error(errMsg);
-    }
-
-    const data = await response.json();
     currentA11y2Report = data;
     renderA11y2Report(data);
 
@@ -1843,11 +2237,24 @@ async function runAccessibilityTest2() {
     results.classList.remove("hidden");
 
   } catch (err) {
+    clearTimeout(progressTimer1);
+    clearTimeout(progressTimer2);
+    clearTimeout(progressTimer3);
     loader.classList.add("hidden");
     errorBanner.classList.remove("hidden");
-    document.getElementById("a11y2ErrorMsg").textContent = err.message || "An unexpected error occurred.";
+    const errorTitle = document.getElementById("a11y2ErrorTitle");
+    const errorMsg = document.getElementById("a11y2ErrorMsg");
+    if (err.name === 'AbortError' || a11y2AbortController?.signal?.aborted) {
+      if (errorTitle) errorTitle.textContent = "Test Stopped";
+      if (errorMsg) errorMsg.textContent = "Accessibility test stopped by user.";
+    } else {
+      if (errorTitle) errorTitle.textContent = "Scan Failed";
+      if (errorMsg) errorMsg.textContent = err.message || "An unexpected error occurred.";
+    }
     console.error("A11y2 Scan Error:", err);
   } finally {
+    if (stopBtn) stopBtn.classList.add("hidden");
+    a11y2AbortController = null;
     runBtn.disabled = false;
     runBtn.textContent = "Run Accessibility Test";
   }
@@ -2219,12 +2626,16 @@ async function runSecurityHeadersScan() {
   const results = document.getElementById("secHeadersResults");
   const errorBanner = document.getElementById("secHeadersError");
   const runBtn = document.getElementById("secHeadersRunBtn");
+  const stopBtn = document.getElementById("secHeadersStopBtn");
 
   loader.classList.remove("hidden");
   results.classList.add("hidden");
   errorBanner.classList.add("hidden");
   runBtn.disabled = true;
   runBtn.textContent = "Scanning...";
+  if (stopBtn) stopBtn.classList.remove("hidden");
+
+  secHeadersAbortController = new AbortController();
 
   try {
     const queryParams = new URLSearchParams({
@@ -2233,13 +2644,7 @@ async function runSecurityHeadersScan() {
       hideResults: String(hideResults)
     });
 
-    const response = await fetch(`/api/security-headers/scan?${queryParams.toString()}`);
-    if (!response.ok) {
-      const errJson = await response.json().catch(() => ({}));
-      throw new Error(errJson.error || `Server responded with HTTP ${response.status}`);
-    }
-
-    const data = await response.json();
+    const data = await safeFetchJson(`/api/security-headers/scan?${queryParams.toString()}`, { signal: secHeadersAbortController.signal });
     currentSecHeadersReport = data;
     renderSecurityHeadersReport(data);
 
@@ -2252,9 +2657,18 @@ async function runSecurityHeadersScan() {
     console.error("Security headers scan failed:", err);
     loader.classList.add("hidden");
     errorBanner.classList.remove("hidden");
-    document.getElementById("secErrorTitle").textContent = "Security Headers Scan Failed";
-    document.getElementById("secErrorMsg").textContent = err.message || "An unexpected error occurred.";
+    const errorTitle = document.getElementById("secErrorTitle");
+    const errorMsg = document.getElementById("secErrorMsg");
+    if (err.name === 'AbortError' || secHeadersAbortController?.signal?.aborted) {
+      if (errorTitle) errorTitle.textContent = "Scan Halted";
+      if (errorMsg) errorMsg.textContent = "Security headers scan stopped by user.";
+    } else {
+      if (errorTitle) errorTitle.textContent = "Security Headers Scan Failed";
+      if (errorMsg) errorMsg.textContent = err.message || "An unexpected error occurred.";
+    }
   } finally {
+    if (stopBtn) stopBtn.classList.add("hidden");
+    secHeadersAbortController = null;
     runBtn.disabled = false;
     runBtn.textContent = "Scan";
   }
@@ -2420,6 +2834,7 @@ async function runSingleSeo() {
   const loader = document.getElementById("seoLoading");
   const results = document.getElementById("seoResults");
   const runBtn = document.getElementById("btnRunSeo");
+  const stopBtn = document.getElementById("btnStopSeo");
 
   if (loader) loader.classList.remove("hidden");
   if (results) results.classList.add("hidden");
@@ -2427,20 +2842,24 @@ async function runSingleSeo() {
     runBtn.disabled = true;
     runBtn.innerHTML = "<span>Auditing Technical SEO...</span>";
   }
+  if (stopBtn) stopBtn.classList.remove("hidden");
+
+  seoAbortController = new AbortController();
 
   try {
-    const res = await fetch(`/api/seo/scan?url=${encodeURIComponent(url)}`);
-    const data = await res.json();
-
-    if (!res.ok) {
-      throw new Error(data.error || "Failed to complete SEO audit.");
-    }
+    const data = await safeFetchJson(`/api/seo/scan?url=${encodeURIComponent(url)}`, { signal: seoAbortController.signal });
 
     renderSeoResults(data);
     if (results) results.classList.remove("hidden");
   } catch (err) {
-    alert("SEO Audit Error: " + err.message);
+    if (err.name === 'AbortError' || seoAbortController?.signal?.aborted) {
+      console.log("SEO audit stopped by user");
+    } else {
+      alert("SEO Audit Error: " + (err.message || "Failed to scan SEO"));
+    }
   } finally {
+    if (stopBtn) stopBtn.classList.add("hidden");
+    seoAbortController = null;
     if (loader) loader.classList.add("hidden");
     if (runBtn) {
       runBtn.disabled = false;

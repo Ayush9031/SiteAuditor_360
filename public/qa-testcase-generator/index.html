@@ -109,6 +109,9 @@
               <button type="submit" class="btn btn-primary-gradient" id="btnAnalyzeUrl">
                 <i class="fa-solid fa-bolt"></i> Analyze & Generate Test Cases
               </button>
+              <button type="button" class="btn btn-stop-danger hidden" id="btnStopUrlAnalyze" onclick="stopAnalysis()">
+                <i class="fa-solid fa-square"></i> Stop
+              </button>
             </div>
           </form>
         </div>
@@ -119,9 +122,12 @@
             <div class="textarea-glow-wrapper">
               <textarea id="inputHtml" rows="6"></textarea>
             </div>
-            <div class="form-action-right">
+            <div class="form-action-right" style="display:flex; gap:10px; justify-content:flex-end;">
               <button type="submit" class="btn btn-primary-gradient" id="btnAnalyzeHtml">
                 <i class="fa-solid fa-microchip"></i> Parse HTML & Generate Test Cases
+              </button>
+              <button type="button" class="btn btn-stop-danger hidden" id="btnStopHtmlAnalyze" onclick="stopAnalysis()">
+                <i class="fa-solid fa-square"></i> Stop
               </button>
             </div>
           </form>
@@ -138,6 +144,11 @@
         <div class="step active"><i class="fa-solid fa-globe"></i> Fetching DOM Tree</div>
         <div class="step active"><i class="fa-solid fa-diagram-project"></i> Mapping Section Containers</div>
         <div class="step active"><i class="fa-solid fa-check-double"></i> Formulating "should be" Test Cases</div>
+      </div>
+      <div style="margin-top: 16px;">
+        <button type="button" class="btn btn-stop-danger" id="btnStopLoading" onclick="stopAnalysis()">
+          <i class="fa-solid fa-square"></i> Stop Analysis
+        </button>
       </div>
     </div>
 

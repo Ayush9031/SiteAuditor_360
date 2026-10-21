@@ -1,0 +1,7 @@
+# API and Functions pass-through
+/api/* /api/:splat 200
+/pagespeed /pagespeed 200
+
+# Sub-apps
+/qa-testcase-generator/* /qa-testcase-generator/index.html 200
+/seo-meta-comparator/* /seo-meta-comparator/index.html 200
