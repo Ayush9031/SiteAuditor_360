@@ -1004,6 +1004,13 @@
     <p class="sec-loading-desc">Parsing Title, Descriptions, Canonical, Headings Outline, Schema, Open Graph, and Image attributes...</p>
   </div>
 
+  <div id="seoErrorCard" class="sec-error-card hidden" style="margin:24px auto; max-width:680px; background:#fef2f2; border:1px solid #fecaca; border-radius:12px; padding:24px; text-align:center; color:#991b1b;">
+    <div style="font-size:28px; margin-bottom:8px;">⚠️</div>
+    <h3 style="font-size:16px; font-weight:700; margin-bottom:6px; color:#991b1b;">SEO Audit Notice</h3>
+    <p id="seoErrorMessage" style="font-size:14px; margin-bottom:16px; color:#7f1d1d; line-height:1.5;">Failed to scan target URL.</p>
+    <button type="button" onclick="runSingleSeo()" style="background:#dc2626; color:#fff; border:none; padding:10px 22px; border-radius:8px; font-weight:600; cursor:pointer;">Try Again</button>
+  </div>
+
   <div id="seoResults" class="sec-results-container hidden">
     <!-- TOP ACTION BAR -->
     <div class="sec-action-bar">

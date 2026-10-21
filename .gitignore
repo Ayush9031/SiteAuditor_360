@@ -8,6 +8,7 @@ node_modules/
 # Output and temp files
 outputs/
 *.log
+scratch/
 
 # Operating System files
 Thumbs.db
