@@ -1,6 +1,24 @@
 export async function onRequest(context) {
+  if (context.request.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': '*'
+      }
+    });
+  }
+
   const { searchParams } = new URL(context.request.url);
-  const targetUrl = searchParams.get('url');
+  let targetUrl = searchParams.get('url') || searchParams.get('targetUrl');
+
+  if (!targetUrl && context.request.method === 'POST') {
+    try {
+      const body = await context.request.json();
+      targetUrl = body.url || body.targetUrl;
+    } catch (_) {}
+  }
 
   if (!targetUrl) {
     return new Response(JSON.stringify({ error: 'URL parameter is required' }), {
