@@ -1,48 +1,35 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-        xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9
-        http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
-  <!-- Homepage / All-in-One Full Audit Suite -->
+
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+
   <url>
-    <loc>https://siteauditor-360.pages.dev/</loc>
-    <lastmod>2026-10-19</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
+       <loc>https://siteauditor-360.pages.dev/</loc>
+       <lastmod>2026-10-21T13:43:36+00:00</lastmod>
+       <priority>1.0000</priority>
   </url>
-  <!-- Automated Web Testcase Generator (QA Studio) -->
   <url>
-    <loc>https://siteauditor-360.pages.dev/qa-testcase-generator/</loc>
-    <lastmod>2026-10-19</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+       <loc>https://siteauditor-360.pages.dev/llms.txt</loc>
+       <lastmod>2026-10-21T13:43:36+00:00</lastmod>
+       <priority>0.8000</priority>
   </url>
-  <!-- SEO Meta Inspector & Staging Comparator -->
   <url>
-    <loc>https://siteauditor-360.pages.dev/seo-meta-comparator/</loc>
-    <lastmod>2026-10-19</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+       <loc>https://siteauditor-360.pages.dev/llms-full.txt</loc>
+       <lastmod>2026-10-21T13:43:36+00:00</lastmod>
+       <priority>0.8000</priority>
   </url>
-  <!-- LLM Agentic Specification -->
   <url>
-    <loc>https://siteauditor-360.pages.dev/llms.txt</loc>
-    <lastmod>2026-10-19</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+       <loc>https://siteauditor-360.pages.dev/SiteAuditor360_System_Documentation.pdf</loc>
+       <lastmod>2026-10-21T13:43:36+00:00</lastmod>
+       <priority>0.8000</priority>
   </url>
-  <!-- LLM Extended Specification -->
   <url>
-    <loc>https://siteauditor-360.pages.dev/llms-full.txt</loc>
-    <lastmod>2026-10-19</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+       <loc>https://siteauditor-360.pages.dev/seo-meta-comparator/</loc>
+       <lastmod>2026-10-21T13:43:36+00:00</lastmod>
+       <priority>0.8000</priority>
   </url>
-  <!-- Complete System Documentation PDF -->
   <url>
-    <loc>https://siteauditor-360.pages.dev/SiteAuditor360_System_Documentation.pdf</loc>
-    <lastmod>2026-10-19</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
+       <loc>https://siteauditor-360.pages.dev/qa-testcase-generator/</loc>
+       <lastmod>2026-10-21T13:43:36+00:00</lastmod>
+       <priority>0.8000</priority>
   </url>
 </urlset>
