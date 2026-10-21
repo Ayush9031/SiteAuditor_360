@@ -1086,7 +1086,10 @@ function renderWaveExplorerHtml(containerId, data, state) {
 
   // Counts
   const totalViolations = items.filter(i => i.status === 'Fail').length;
-  const contrastCount = items.filter(i => (i.category === 'Color & Contrast' || i.ruleId.includes('contrast') || i.ruleId.includes('color')) && i.status === 'Fail').length;
+  const contrastCount = items.filter(i => {
+    const rid = String(i.ruleId || i.id || '').toLowerCase();
+    return (i.category === 'Color & Contrast' || rid.includes('contrast') || rid.includes('color')) && i.status === 'Fail';
+  }).length;
   const criticalCount = items.filter(i => i.status === 'Fail' && (i.severity === 'Critical' || i.severity === 'Serious')).length;
   const alertsCount = items.filter(i => i.status === 'Manual Review').length;
   const passedCount = items.filter(i => i.status === 'Pass').length;
@@ -1100,7 +1103,10 @@ function renderWaveExplorerHtml(containerId, data, state) {
     if (activeTab === 'all') {
       filteredItems = items.filter(i => i.status === 'Fail');
     } else if (activeTab === 'contrast') {
-      filteredItems = items.filter(i => (i.category === 'Color & Contrast' || i.ruleId.includes('contrast') || i.ruleId.includes('color')) && i.status === 'Fail');
+      filteredItems = items.filter(i => {
+        const rid = String(i.ruleId || i.id || '').toLowerCase();
+        return (i.category === 'Color & Contrast' || rid.includes('contrast') || rid.includes('color')) && i.status === 'Fail';
+      });
     } else if (activeTab === 'critical') {
       filteredItems = items.filter(i => i.status === 'Fail' && (i.severity === 'Critical' || i.severity === 'Serious'));
     } else if (activeTab === 'alerts') {
@@ -1108,12 +1114,15 @@ function renderWaveExplorerHtml(containerId, data, state) {
     } else if (activeTab === 'features') {
       filteredItems = items.filter(i => i.status === 'Pass');
     } else if (activeTab === 'aria') {
-      filteredItems = items.filter(i => i.category === 'ARIA' || i.ruleId.includes('aria'));
+      filteredItems = items.filter(i => {
+        const rid = String(i.ruleId || i.id || '').toLowerCase();
+        return i.category === 'ARIA' || rid.includes('aria');
+      });
     }
 
     if (search) {
       filteredItems = filteredItems.filter(i => {
-        const text = `${i.issue} ${i.description} ${i.ruleId} ${i.element} ${i.wcag} ${i.recommendation}`.toLowerCase();
+        const text = `${i.issue || i.title || ''} ${i.description || ''} ${i.ruleId || i.id || ''} ${i.element || i.selector || ''} ${i.wcag || ''} ${i.recommendation || i.fix || ''}`.toLowerCase();
         return text.includes(search);
       });
     }

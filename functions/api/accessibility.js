@@ -448,6 +448,15 @@ export async function onRequest(context) {
       }
     };
 
+    const normalizedItems = items.map(item => ({
+      ...item,
+      ruleId: item.ruleId || item.id,
+      issue: item.issue || item.title,
+      wcag: item.wcag || 'WCAG 2.1 / 2.2',
+      element: item.element || item.selector || 'body',
+      recommendation: item.recommendation || item.fix || ''
+    }));
+
     const payload = {
       url: targetUrl,
       timestamp: new Date().toISOString(),
@@ -470,7 +479,7 @@ export async function onRequest(context) {
       },
       domData: domData,
       categories: categories,
-      items: items,
+      items: normalizedItems,
       manualReviewItems: manualReviewItems
     };
 
