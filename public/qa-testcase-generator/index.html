@@ -58,6 +58,32 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="shortcut icon" href="favicon.svg">
   <link rel="stylesheet" href="styles.css">
+
+  <!-- Theme Initialization Script (Zero-FOUC Dark Mode Synchronizer) -->
+  <script>
+    (function() {
+      try {
+        var theme = 'light';
+        if (window.parent && window.parent.document && window.parent.document.documentElement) {
+          theme = window.parent.document.documentElement.getAttribute('data-theme') || theme;
+        }
+        if (!theme || theme === 'light') {
+          var saved = localStorage.getItem('siteauditor_theme');
+          if (saved) {
+            theme = saved;
+          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            theme = 'dark';
+          }
+        }
+        document.documentElement.setAttribute('data-theme', theme || 'light');
+      } catch(e) {}
+    })();
+    window.addEventListener('message', function(e) {
+      if (e.data && e.data.type === 'SET_THEME' && e.data.theme) {
+        document.documentElement.setAttribute('data-theme', e.data.theme);
+      }
+    });
+  </script>
 </head>
 <body>
 

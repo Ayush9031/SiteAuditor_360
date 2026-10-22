@@ -56,6 +56,94 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script type="module" crossorigin src="./assets/index-C-VwhnHp.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-C69VmAC4.css">
+
+    <!-- Theme Initialization Script (Zero-FOUC Dark Mode Synchronizer) -->
+    <script>
+      (function() {
+        try {
+          var theme = 'light';
+          if (window.parent && window.parent.document && window.parent.document.documentElement) {
+            theme = window.parent.document.documentElement.getAttribute('data-theme') || theme;
+          }
+          if (!theme || theme === 'light') {
+            var saved = localStorage.getItem('siteauditor_theme');
+            if (saved) {
+              theme = saved;
+            } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+              theme = 'dark';
+            }
+          }
+          document.documentElement.setAttribute('data-theme', theme || 'light');
+        } catch(e) {}
+      })();
+      window.addEventListener('message', function(e) {
+        if (e.data && e.data.type === 'SET_THEME' && e.data.theme) {
+          document.documentElement.setAttribute('data-theme', e.data.theme);
+        }
+      });
+    </script>
+    <style>
+      [data-theme="dark"] .hero-title {
+        color: #ffffff !important;
+      }
+      [data-theme="dark"] .text-gradient {
+        background: linear-gradient(90deg, #60a5fa, #c084fc) !important;
+        -webkit-background-clip: text !important;
+        -webkit-text-fill-color: transparent !important;
+      }
+      [data-theme="dark"] .hero-subtitle {
+        color: #94a3b8 !important;
+      }
+      [data-theme="dark"] .hero-badge {
+        background: rgba(59, 130, 246, 0.12) !important;
+        border-color: rgba(59, 130, 246, 0.3) !important;
+        color: #93c5fd !important;
+      }
+      [data-theme="dark"] .tabs-navigation {
+        background: #111827 !important;
+        border-color: #1f2a3e !important;
+      }
+      [data-theme="dark"] .tab-btn {
+        color: #94a3b8 !important;
+      }
+      [data-theme="dark"] .tab-btn:hover {
+        color: #ffffff !important;
+        background: rgba(255, 255, 255, 0.08) !important;
+      }
+      [data-theme="dark"] .tab-btn.active {
+        color: #ffffff !important;
+        background: #2563eb !important;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .hero-title {
+          color: #ffffff !important;
+        }
+        :root:not([data-theme="light"]) .text-gradient {
+          background: linear-gradient(90deg, #60a5fa, #c084fc) !important;
+          -webkit-background-clip: text !important;
+          -webkit-text-fill-color: transparent !important;
+        }
+        :root:not([data-theme="light"]) .hero-subtitle {
+          color: #94a3b8 !important;
+        }
+        :root:not([data-theme="light"]) .hero-badge {
+          background: rgba(59, 130, 246, 0.12) !important;
+          border-color: rgba(59, 130, 246, 0.3) !important;
+          color: #93c5fd !important;
+        }
+        :root:not([data-theme="light"]) .tabs-navigation {
+          background: #111827 !important;
+          border-color: #1f2a3e !important;
+        }
+        :root:not([data-theme="light"]) .tab-btn {
+          color: #94a3b8 !important;
+        }
+        :root:not([data-theme="light"]) .tab-btn.active {
+          color: #ffffff !important;
+          background: #2563eb !important;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

@@ -1170,3 +1170,76 @@ body {
   0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
   50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
 }
+
+/* ═══════════════════════════════════════════════════════════════════ */
+/* SITEAUDITOR 360 DARK MODE INTEGRATION (HERO & HEADINGS)            */
+/* ═══════════════════════════════════════════════════════════════════ */
+
+[data-theme="dark"] .hero-title {
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .text-gradient {
+  background: linear-gradient(90deg, #60a5fa, #c084fc) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+[data-theme="dark"] .hero-subtitle {
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .hero-badge {
+  background: rgba(59, 130, 246, 0.12) !important;
+  border-color: rgba(59, 130, 246, 0.3) !important;
+  color: #93c5fd !important;
+}
+
+[data-theme="dark"] .pulse-status-badge {
+  background: rgba(59, 130, 246, 0.12) !important;
+  border-color: rgba(59, 130, 246, 0.3) !important;
+  color: #93c5fd !important;
+}
+
+[data-theme="dark"] .btn-glass-secondary {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .btn-glass-secondary:hover {
+  background: #334155;
+  border-color: #475569;
+  color: #ffffff;
+}
+
+/* System dark mode fallback */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hero-title {
+    color: #ffffff !important;
+  }
+  :root:not([data-theme="light"]) .text-gradient {
+    background: linear-gradient(90deg, #60a5fa, #c084fc) !important;
+    -webkit-background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+  }
+  :root:not([data-theme="light"]) .hero-subtitle {
+    color: #94a3b8 !important;
+  }
+  :root:not([data-theme="light"]) .hero-badge {
+    background: rgba(59, 130, 246, 0.12) !important;
+    border-color: rgba(59, 130, 246, 0.3) !important;
+    color: #93c5fd !important;
+  }
+  :root:not([data-theme="light"]) .pulse-status-badge {
+    background: rgba(59, 130, 246, 0.12) !important;
+    border-color: rgba(59, 130, 246, 0.3) !important;
+    color: #93c5fd !important;
+  }
+  :root:not([data-theme="light"]) .btn-glass-secondary {
+    background: #1e293b;
+    color: #e2e8f0;
+    border-color: #334155;
+  }
+}
+

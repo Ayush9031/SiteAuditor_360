@@ -8,12 +8,32 @@ function escapeHtml(s) {
     .replace(/'/g, "&#039;");
 }
 // Theme Toggle (Dark Mode / Light Mode)
+function syncThemeToIframes(theme) {
+  const currentTheme = theme || document.documentElement.getAttribute('data-theme') || 'light';
+  ['seoComparatorIframe', 'testcaseGenIframe'].forEach(id => {
+    const iframe = document.getElementById(id);
+    if (!iframe) return;
+    try {
+      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+      if (doc && doc.documentElement) {
+        if (doc.documentElement.getAttribute('data-theme') !== currentTheme) {
+          doc.documentElement.setAttribute('data-theme', currentTheme);
+        }
+      }
+    } catch (_) {}
+    try {
+      iframe.contentWindow?.postMessage({ type: 'SET_THEME', theme: currentTheme }, '*');
+    } catch (_) {}
+  });
+}
+
 function initTheme() {
   try {
     const saved = localStorage.getItem('siteauditor_theme');
     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const currentTheme = saved || (prefersDark ? 'dark' : 'light');
     document.documentElement.setAttribute('data-theme', currentTheme);
+    syncThemeToIframes(currentTheme);
   } catch (_) {}
 }
 
@@ -25,6 +45,7 @@ function toggleTheme() {
     localStorage.setItem('siteauditor_theme', next);
   } catch (_) {}
   trackGtmEvent('theme_toggled', { theme: next });
+  syncThemeToIframes(next);
 }
 
 if (typeof window !== 'undefined' && window.matchMedia) {
@@ -32,9 +53,13 @@ if (typeof window !== 'undefined' && window.matchMedia) {
     if (!localStorage.getItem('siteauditor_theme')) {
       const theme = e.matches ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', theme);
+      syncThemeToIframes(theme);
     }
   });
 }
+
+// Immediately initialize theme on script evaluation
+initTheme();
 // Google Tag Manager & Google Analytics 4 Event Dispatcher
 function trackGtmEvent(eventName, params = {}) {
   try {
@@ -2190,8 +2215,11 @@ function switchMainTab(tabName) {
     }
   }
 
-  // Trigger iframe height adjustment if switching to embedded modules
+  // Trigger iframe height & theme adjustment if switching to embedded modules
   if (currentTab === "seoComparator" || currentTab === "testcaseGen") {
+    if (typeof syncThemeToIframes === "function") {
+      syncThemeToIframes();
+    }
     if (typeof syncAllIframesHeight === "function") {
       syncAllIframesHeight();
       setTimeout(syncAllIframesHeight, 300);
@@ -3981,6 +4009,11 @@ function syncAllIframesHeight() {
     try {
       const doc = iframe.contentDocument || iframe.contentWindow?.document;
       if (doc && doc.body) {
+        // Sync theme attribute to iframe document
+        const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+        if (doc.documentElement && doc.documentElement.getAttribute('data-theme') !== currentTheme) {
+          doc.documentElement.setAttribute('data-theme', currentTheme);
+        }
         // Suppress inner vertical scrollbar so only parent page manages scrolling smoothly
         if (doc.documentElement && doc.documentElement.style.overflowY !== 'hidden') {
           doc.documentElement.style.overflowY = 'hidden';
@@ -4055,6 +4088,7 @@ window.addEventListener('resize', syncAllIframesHeight);
   const iframe = document.getElementById(id);
   if (iframe) {
     iframe.addEventListener('load', () => {
+      syncThemeToIframes();
       syncAllIframesHeight();
       setTimeout(syncAllIframesHeight, 500);
       setTimeout(syncAllIframesHeight, 1500);
