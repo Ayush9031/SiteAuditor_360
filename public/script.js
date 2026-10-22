@@ -1,3 +1,30 @@
+// WebMCP (Web Model Context Protocol) Polyfill for Autonomous AI Agents & Browsers
+(function() {
+  if (typeof window !== 'undefined' && !window.modelContext) {
+    window.modelContext = {
+      manifestUrl: '/webmcp.json',
+      getTools: async function() {
+        try {
+          const res = await fetch('/webmcp.json');
+          const data = await res.json();
+          return data.tools || [];
+        } catch(e) {
+          return [];
+        }
+      }
+    };
+    if (typeof navigator !== 'undefined' && !navigator.modelContext) {
+      try {
+        Object.defineProperty(navigator, 'modelContext', {
+          value: window.modelContext,
+          configurable: true,
+          enumerable: true
+        });
+      } catch(e) {}
+    }
+  }
+})();
+
 function escapeHtml(s) {
   if (s === null || s === undefined) return "";
   return String(s)
@@ -2278,8 +2305,16 @@ function switchMainTab(tabName, updateUrl = true, event = null) {
     }
   }
 
-  // Trigger iframe height & theme adjustment if switching to embedded modules
+  // Trigger iframe lazy-loading, height & theme adjustment if switching to embedded modules
   if (currentTab === "seoComparator" || currentTab === "testcaseGen") {
+    const iframeId = currentTab === "seoComparator" ? "seoComparatorIframe" : "testcaseGenIframe";
+    const iframe = document.getElementById(iframeId);
+    if (iframe) {
+      const dataSrc = iframe.getAttribute("data-src");
+      if (dataSrc && (!iframe.src || iframe.src.endsWith("about:blank") || iframe.src === "about:blank")) {
+        iframe.src = dataSrc;
+      }
+    }
     if (typeof syncThemeToIframes === "function") {
       syncThemeToIframes();
     }

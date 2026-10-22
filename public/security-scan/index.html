@@ -1,14 +1,31 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-RJS738Q9N9"></script>
+  <!-- Google Analytics (GA4) with Non-Blocking Idle Execution -->
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-
     gtag('config', 'G-RJS738Q9N9');
+
+    (function() {
+      function loadGtag() {
+        if (window._gtagLoaded) return;
+        window._gtagLoaded = true;
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=G-RJS738Q9N9';
+        document.head.appendChild(s);
+      }
+      if ('requestIdleCallback' in window) {
+        requestIdleCallback(function() { setTimeout(loadGtag, 1500); });
+      } else {
+        window.addEventListener('load', function() { setTimeout(loadGtag, 2000); });
+      }
+      ['click', 'touchstart', 'scroll', 'keydown'].forEach(function(evt) {
+        window.addEventListener(evt, loadGtag, { once: true, passive: true });
+      });
+    })();
   </script>
 
   <meta charset="UTF-8">
@@ -33,6 +50,7 @@
   <!-- Agentic Browsing & Autonomous AI Agent Discovery Directives -->
   <link rel="alternate" type="text/markdown" title="SiteAuditor 360 LLM Specification" href="/llms.txt">
   <link rel="help" type="text/markdown" title="Full LLM Architecture Specification" href="/llms-full.txt">
+  <link rel="model-context" type="application/json" title="SiteAuditor 360 WebMCP Manifest" href="/webmcp.json">
 
   <!-- Open Graph / Facebook / LinkedIn -->
   <meta property="og:type" content="website">
@@ -199,7 +217,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
   <!-- Preload Critical Logo Asset -->
-  <link rel="preload" as="image" href="logo-36.webp" type="image/webp">
+  <link rel="preload" as="image" href="/logo-36.webp" type="image/webp">
 
   <!-- Asynchronous Google Fonts with font-display: swap -->
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap">
@@ -304,6 +322,7 @@
     .search-bar button:not(.btn-stop) { height: 52px; padding: 0 24px; background: var(--color-blue); color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s, transform 0.2s; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; box-sizing: border-box; }
     .search-bar .btn-stop, .btn-stop { height: 52px !important; padding: 0 18px !important; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important; color: #ffffff !important; border: 1px solid #b91c1c !important; border-radius: 12px !important; font-size: 14px !important; font-weight: 600 !important; cursor: pointer !important; white-space: nowrap !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 8px !important; flex-shrink: 0 !important; box-sizing: border-box !important; }
     .btn-stop.hidden, .search-bar .btn-stop.hidden { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     .theme-toggle-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.25s ease; font-size: 16px; padding: 0; outline: none; flex-shrink: 0; }
     .theme-toggle-btn:hover { background: var(--color-surface-hover); transform: rotate(15deg) scale(1.05); }
     :root .theme-toggle-btn .sun-icon { display: none; }
@@ -326,8 +345,10 @@
     }
   </style>
 
-  <!-- Synchronous Loading for Main Stylesheet (No FOUC) -->
-  <link rel="stylesheet" href="/style.css">
+  <!-- Asynchronous Loading for Main Stylesheet (Zero Render-Blocking) -->
+  <link rel="preload" as="style" href="/style.css">
+  <link rel="stylesheet" href="/style.css" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="/style.css"></noscript>
   <link rel="icon" type="image/png" href="/logo-36.png">
   <link rel="apple-touch-icon" href="/logo-36.png">
 </head>
@@ -421,14 +442,15 @@
     <div class="hero-badge">🚀 Google Lighthouse &amp; Chrome UX Engine</div>
     <h2 class="hero-title">Google PageSpeed &amp; <br><span class="text-gradient">Core Web Vitals</span></h2>
     <p class="hero-subtitle">Audit live performance, FCP, LCP, CLS, TBT, Speed Index, and optimization opportunities for Mobile and Desktop.</p>
-    <div class="search-bar hero">
-      <input id="pagespeedUrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSinglePagespeed();}" />
-      <button id="pagespeedRunBtn" onclick="runSinglePagespeed()">Analyze PageSpeed</button>
+    <form class="search-bar hero" toolname="analyze_pagespeed" tooldescription="Audit website performance, Core Web Vitals, FCP, LCP, CLS, TBT, and Lighthouse diagnostics." toolautosubmit onsubmit="event.preventDefault(); runSinglePagespeed();">
+      <label for="pagespeedUrlInput" class="sr-only">Target Website URL</label>
+      <input id="pagespeedUrlInput" name="url" type="url" placeholder="Enter website URL (e.g. https://example.com)" value="" required autocomplete="url" toolparamdescription="The full public website URL to test (e.g., https://example.com)" onkeydown="if(event.key==='Enter'){event.preventDefault();runSinglePagespeed();}" />
+      <button type="submit" id="pagespeedRunBtn">Analyze PageSpeed</button>
       <button type="button" id="pagespeedStopBtn" class="btn-stop hidden" onclick="stopSinglePagespeed()">
         <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
         <span>Stop</span>
       </button>
-    </div>
+    </form>
   </div>
 
   <div id="pagespeedLoader" class="loader-container hidden">
@@ -489,20 +511,22 @@
     <div class="hero-badge">🔗 High-Performance Concurrent Crawler</div>
     <h2 class="hero-title">Site-Wide <br><span class="text-gradient">Dead Link Crawler</span></h2>
     <p class="hero-subtitle">Recursively crawl internal and external links in real time. Detect broken 404s, redirected URLs, and network timeouts.</p>
-    <div class="search-bar hero">
-      <input id="deadlinksUrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleDeadlinks();}" />
-      <select id="singleCrawlDepth" title="Crawl depth" style="background:var(--color-surface); color:var(--color-text); border:1px solid var(--color-border); border-radius:12px; padding:0 14px; font-size:14px; cursor:pointer;">
+    <form class="search-bar hero" toolname="find_dead_links" tooldescription="Recursively crawl internal and external links in real time to detect broken 404s, redirected URLs, and timeouts." toolautosubmit onsubmit="event.preventDefault(); runSingleDeadlinks();">
+      <label for="deadlinksUrlInput" class="sr-only">Target Website URL</label>
+      <input id="deadlinksUrlInput" name="url" type="url" placeholder="Enter website URL (e.g. https://example.com)" value="" required autocomplete="url" toolparamdescription="The starting website URL to crawl for broken links" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleDeadlinks();}" />
+      <label for="singleCrawlDepth" class="sr-only">Crawl Depth Limit</label>
+      <select id="singleCrawlDepth" name="depth" title="Crawl depth" style="background:var(--color-surface); color:var(--color-text); border:1px solid var(--color-border); border-radius:12px; padding:0 14px; font-size:14px; cursor:pointer;" toolparamdescription="Maximum link crawling depth limit">
         <option value="50">Quick (50)</option>
         <option value="500" selected>Standard (500)</option>
         <option value="2000">Deep (2,000)</option>
         <option value="10000">Full (10,000)</option>
       </select>
-      <button id="deadlinksRunBtn" onclick="runSingleDeadlinks()">Crawl Links</button>
+      <button type="submit" id="deadlinksRunBtn">Crawl Links</button>
       <button type="button" id="deadlinksStopBtn" class="btn-stop hidden" onclick="stopSingleDeadlinks()">
         <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
         <span>Stop Crawl</span>
       </button>
-    </div>
+    </form>
   </div>
 
   <div id="deadlinksResults" class="results-container hidden" style="margin-top:20px;">
@@ -536,14 +560,15 @@
     <div class="hero-badge">♿ WAVE &amp; Axe-Core Diagnostics</div>
     <h2 class="hero-title">Automated <br><span class="text-gradient">Accessibility Audit</span></h2>
     <p class="hero-subtitle">Fast automated evaluation for contrast errors, missing image alt text, label associations, and document outline hierarchy.</p>
-    <div class="search-bar hero">
-      <input id="a11yClassicUrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleA11yClassic();}" />
-      <button id="a11yClassicRunBtn" onclick="runSingleA11yClassic()">Analyze Accessibility</button>
+    <form class="search-bar hero" toolname="audit_accessibility" tooldescription="Fast automated evaluation for contrast errors, missing image alt text, label associations, and document outline hierarchy." toolautosubmit onsubmit="event.preventDefault(); runSingleA11yClassic();">
+      <label for="a11yClassicUrlInput" class="sr-only">Target Website URL</label>
+      <input id="a11yClassicUrlInput" name="url" type="url" placeholder="Enter website URL (e.g. https://example.com)" value="" required autocomplete="url" toolparamdescription="The webpage URL to audit for accessibility issues" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleA11yClassic();}" />
+      <button type="submit" id="a11yClassicRunBtn">Analyze Accessibility</button>
       <button type="button" id="a11yClassicStopBtn" class="btn-stop hidden" onclick="stopSingleA11yClassic()">
         <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
         <span>Stop Audit</span>
       </button>
-    </div>
+    </form>
   </div>
 
   <div id="a11yClassicLoader" class="loader-container hidden">
@@ -572,14 +597,15 @@
     <div class="hero-badge">🧾 Official W3C Nu HTML Checker</div>
     <h2 class="hero-title">Official W3C <br><span class="text-gradient">HTML Validator</span></h2>
     <p class="hero-subtitle">Validate HTML markup syntax and standard compliance directly with the official validator.w3.org service.</p>
-    <div class="search-bar hero">
-      <input id="w3cUrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleW3c();}" />
-      <button id="w3cRunBtn" onclick="runSingleW3c()">Validate Markup</button>
+    <form class="search-bar hero" toolname="validate_w3c_html" tooldescription="Validate HTML markup syntax and standard compliance directly with the official validator.w3.org service." toolautosubmit onsubmit="event.preventDefault(); runSingleW3c();">
+      <label for="w3cUrlInput" class="sr-only">Target Website URL</label>
+      <input id="w3cUrlInput" name="url" type="url" placeholder="Enter website URL (e.g. https://example.com)" value="" required autocomplete="url" toolparamdescription="The webpage URL to validate with W3C Nu HTML Checker" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleW3c();}" />
+      <button type="submit" id="w3cRunBtn">Validate Markup</button>
       <button type="button" id="w3cStopBtn" class="btn-stop hidden" onclick="stopSingleW3c()">
         <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
         <span>Stop Validation</span>
       </button>
-    </div>
+    </form>
   </div>
 
   <div id="w3cLoader" class="loader-container hidden">
@@ -620,14 +646,15 @@
     <div class="hero-badge">🛡️ Qualys SSL Labs &amp; Shodan Intelligence</div>
     <h2 class="hero-title">Infrastructure &amp; SSL <br><span class="text-gradient">Security Audit</span></h2>
     <p class="hero-subtitle">Assess Qualys SSL Labs TLS grading, certificate validity, Shodan active CVE vulnerabilities, and attack surface.</p>
-    <div class="search-bar hero">
-      <input id="securityUrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleSecurity();}" />
-      <button id="securityRunBtn" onclick="runSingleSecurity()">Scan Security</button>
+    <form class="search-bar hero" toolname="scan_security_vulnerabilities" tooldescription="Assess Qualys SSL Labs TLS grading, certificate validity, Shodan active CVE vulnerabilities, and attack surface." toolautosubmit onsubmit="event.preventDefault(); runSingleSecurity();">
+      <label for="securityUrlInput" class="sr-only">Target Website URL</label>
+      <input id="securityUrlInput" name="url" type="url" placeholder="Enter website URL (e.g. https://example.com)" value="" required autocomplete="url" toolparamdescription="The website URL to scan for SSL/TLS and infrastructure vulnerabilities" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleSecurity();}" />
+      <button type="submit" id="securityRunBtn">Scan Security</button>
       <button type="button" id="securityStopBtn" class="btn-stop hidden" onclick="stopSingleSecurity()">
         <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
         <span>Stop Scan</span>
       </button>
-    </div>
+    </form>
   </div>
 
   <div id="securityResults" class="results-container hidden" style="margin-top:20px;">
@@ -657,14 +684,15 @@
     <h2 class="hero-title">Accessibility <span class="text-gradient">Testing 2</span></h2>
     <p class="hero-subtitle">Automated URL-based accessibility auditor inspired by Skynet Free Accessibility Checker. Evaluates rendered DOM in a real browser context, analyzes WCAG compliance, flags manual review items, and generates professional PDF reports.</p>
     
-    <div class="search-bar hero">
-      <input id="a11y2UrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runAccessibilityTest2();}" />
-      <button id="a11y2RunBtn" onclick="runAccessibilityTest2()">Run Accessibility Test</button>
+    <form class="search-bar hero" toolname="audit_accessibility" tooldescription="Independent real-browser WCAG 2.0 / 2.1 / 2.2 evaluation running headless Chromium over the fully rendered DOM." toolautosubmit onsubmit="event.preventDefault(); runAccessibilityTest2();">
+      <label for="a11y2UrlInput" class="sr-only">Target Website URL</label>
+      <input id="a11y2UrlInput" name="url" type="url" placeholder="Enter website URL (e.g. https://example.com)" value="" required autocomplete="url" toolparamdescription="The webpage URL to test for WCAG 2.2 compliance" onkeydown="if(event.key==='Enter'){event.preventDefault();runAccessibilityTest2();}" />
+      <button type="submit" id="a11y2RunBtn">Run Accessibility Test</button>
       <button type="button" id="a11y2StopBtn" class="btn-stop hidden" onclick="stopAccessibilityTest2()">
         <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
         <span>Stop Test</span>
       </button>
-    </div>
+    </form>
     
     <div class="a11y2-url-tips">
       <span>💡 Pro-tip: Enter any publicly accessible webpage URL. The scanner runs in headless Chromium and checks the fully rendered DOM.</span>
@@ -877,14 +905,15 @@
     <h2 class="hero-title">Scan Your Site's <br><span class="text-gradient">Security Headers</span></h2>
     <p class="hero-subtitle">Evaluate HTTP response headers against industry security baselines. Identify missing protection directives, sensitive data disclosure, and actionable hardening recommendations.</p>
     
-    <div class="search-bar hero sec-search-bar">
-      <input id="secHeadersUrlInput" type="text" placeholder="" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSecurityHeadersScan();}" />
-      <button id="secHeadersRunBtn" onclick="runSecurityHeadersScan()">Scan</button>
+    <form class="search-bar hero sec-search-bar" toolname="grade_security_headers" tooldescription="Evaluate HTTP response headers against Scott Helme / SecurityHeaders.com standards and OWASP recommendations." toolautosubmit onsubmit="event.preventDefault(); runSecurityHeadersScan();">
+      <label for="secHeadersUrlInput" class="sr-only">Target Website URL</label>
+      <input id="secHeadersUrlInput" name="url" type="url" placeholder="Enter website URL (e.g. https://example.com)" value="" required autocomplete="url" toolparamdescription="The website URL to test for HTTP security headers" onkeydown="if(event.key==='Enter'){event.preventDefault();runSecurityHeadersScan();}" />
+      <button type="submit" id="secHeadersRunBtn">Scan</button>
       <button type="button" id="secHeadersStopBtn" class="btn-stop hidden" onclick="stopSecurityHeadersScan()">
         <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
         <span>Stop Scan</span>
       </button>
-    </div>
+    </form>
 
     <div class="sec-options-row">
       <label class="sec-option-checkbox">
@@ -1045,14 +1074,15 @@
     <h2 class="hero-title" style="margin-top:12px;">Technical <span class="text-gradient">SEO Audit</span></h2>
     <p class="hero-subtitle">Comprehensive on-page and technical SEO validator evaluating Meta Tags, Title &amp; Description length, Canonical URLs, Robots indexability, Headings hierarchy (H1-H6 tree), JSON-LD Schema, Open Graph previews, and Image alt attributes.</p>
     
-    <div class="search-bar hero sec-search-bar">
-      <input id="singleSeoUrl" type="text" placeholder="Enter website URL (e.g. https://example.com)" value="" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleSeo();}" />
-      <button id="btnRunSeo" onclick="runSingleSeo()">Run SEO Audit</button>
+    <form class="search-bar hero sec-search-bar" toolname="audit_technical_seo" tooldescription="Comprehensive on-page and technical SEO validator evaluating meta tags, headings hierarchy, canonicals, robots, and schema." toolautosubmit onsubmit="event.preventDefault(); runSingleSeo();">
+      <label for="singleSeoUrl" class="sr-only">Target Website URL</label>
+      <input id="singleSeoUrl" name="url" type="url" placeholder="Enter website URL (e.g. https://example.com)" value="" required autocomplete="url" toolparamdescription="The website URL to audit for technical and on-page SEO signals" onkeydown="if(event.key==='Enter'){event.preventDefault();runSingleSeo();}" />
+      <button type="submit" id="btnRunSeo">Run SEO Audit</button>
       <button type="button" id="btnStopSeo" class="btn-stop hidden" onclick="stopSingleSeo()">
         <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
         <span>Stop Audit</span>
       </button>
-    </div>
+    </form>
   </div>
 
   <div id="seoLoading" class="sec-loader-card hidden">
@@ -1552,9 +1582,10 @@
     <h2 class="hero-title" style="margin-top:12px;">Node Image <span class="text-gradient">Link Extractor</span></h2>
     <p class="hero-subtitle">Deep multi-page crawler, asset format detector (WebP, PNG, JPG, SVG, AVIF), resolution inspector, and broken image link validator.</p>
     
-    <form id="ieForm" class="audit-form" style="display:grid; gap:16px;">
+    <form id="ieForm" class="audit-form" toolname="extract_website_images" tooldescription="Deep multi-page crawler, asset format detector (WebP, PNG, JPG, SVG, AVIF), resolution inspector, and broken image link validator." toolautosubmit style="display:grid; gap:16px;">
       <div class="search-bar hero sec-search-bar">
-        <input type="url" id="ieTargetUrl" placeholder="Enter website URL (e.g. https://example.com)" required autocomplete="off" style="flex:1;">
+        <label for="ieTargetUrl" class="sr-only">Target Website URL</label>
+        <input type="url" id="ieTargetUrl" name="url" placeholder="Enter website URL (e.g. https://example.com)" required autocomplete="url" toolparamdescription="The website URL to crawl and extract image assets from" style="flex:1;">
         <button type="submit" id="ieBtnStart" class="btn-primary" style="min-width: 160px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
           <span id="ieBtnLabel">Launch Audit</span>
           <div id="ieBtnLoader" class="spinner small hidden" style="border-width:2px; width:16px; height:16px; margin:0; flex-shrink:0;"></div>
@@ -1746,7 +1777,7 @@
       </button>
     </div>
   </div>
-  <iframe id="seoComparatorIframe" src="/seo-meta-comparator/" style="width: 100%; min-height: 520px; height: 520px; border: none; display: block; background: transparent; overflow: hidden;" title="SEO Metadata Fetcher and Comparator"></iframe>
+  <iframe id="seoComparatorIframe" data-src="/seo-meta-comparator/" src="about:blank" loading="lazy" style="width: 100%; min-height: 520px; height: 520px; border: none; display: block; background: transparent; overflow: hidden;" title="SEO Metadata Fetcher and Comparator"></iframe>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -1766,7 +1797,7 @@
       </button>
     </div>
   </div>
-  <iframe id="testcaseGenIframe" src="/qa-testcase-generator/" style="width: 100%; min-height: 535px; height: 535px; border: none; display: block; background: transparent; overflow: hidden;" title="Automated Web Testcase Generator"></iframe>
+  <iframe id="testcaseGenIframe" data-src="/qa-testcase-generator/" src="about:blank" loading="lazy" style="width: 100%; min-height: 535px; height: 535px; border: none; display: block; background: transparent; overflow: hidden;" title="Automated Web Testcase Generator"></iframe>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════ -->

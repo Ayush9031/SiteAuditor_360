@@ -4,31 +4,27 @@
 
 SiteAuditor 360 enables developers, SEO professionals, QA automation engineers, and autonomous AI agents to audit any public web application with a single endpoint or UI interaction.
 
-## Core Audit Capabilities
+## Core Audit Tools
 
-- [PageSpeed & Core Web Vitals](https://siteauditor-360.pages.dev/#pagespeed): Real-time analysis of Largest Contentful Paint (LCP), First Contentful Paint (FCP), Cumulative Layout Shift (CLS), Interaction to Next Paint (INP), and Total Blocking Time (TBT) across both mobile and desktop viewports via Google Lighthouse.
-- [Technical SEO Audit](https://siteauditor-360.pages.dev/#seo): Deep crawl of title tags, meta descriptions, canonical URLs, robots meta, Open Graph, Twitter cards, heading hierarchies (H1-H6), and image alt coverage.
-- [Scott Helme Security Headers](https://siteauditor-360.pages.dev/#secHeaders): Grades HTTP response headers from A+ to F inspecting Content-Security-Policy (CSP), Strict-Transport-Security (HSTS), X-Frame-Options, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy.
-- [WCAG 2.2 Accessibility Scanner](https://siteauditor-360.pages.dev/#a11y2): Powered by Axe-Core 4.11 and Puppeteer evaluating Level A, AA, and AAA compliance, contrast ratios, ARIA landmarks, form labels, and keyboard navigability.
-- [Dead Links & Redirect Crawler](https://siteauditor-360.pages.dev/#deadlinks): Concurrent asynchronous crawler detecting broken 404 links, loops, redirect chains (301/302), and anchor health.
-- [W3C HTML5 Validator](https://siteauditor-360.pages.dev/#w3c): Validates semantic markup against the Nu Html Checker standards.
+- [Google PageSpeed & Core Web Vitals](https://siteauditor-360.pages.dev/): Real-time analysis of Largest Contentful Paint (LCP), First Contentful Paint (FCP), Cumulative Layout Shift (CLS), and Total Blocking Time (TBT).
+- [Dead Links & Broken Links Crawler](https://siteauditor-360.pages.dev/dead-links/): Concurrent asynchronous crawler detecting broken 404 links, loops, redirect chains (301/302), and anchor health.
+- [WCAG Accessibility Evaluator](https://siteauditor-360.pages.dev/accessibility/): Automated evaluation of WCAG 2.1 Level A and AA compliance issues and contrast ratios.
+- [W3C HTML5 Markup Validator](https://siteauditor-360.pages.dev/w3c-validator/): Validates semantic markup against the Nu Html Checker standards.
+- [Security Scanner & SSL Probe](https://siteauditor-360.pages.dev/security-scan/): Inspects cryptographic TLS integrity, open ports, and infrastructure risks.
+- [WCAG 2.2 Accessibility Studio](https://siteauditor-360.pages.dev/accessibility-2/): Deep Axe-Core 4.11 accessibility audit with progressive testing and automated remediation advice.
+- [Scott Helme Security Headers](https://siteauditor-360.pages.dev/security-headers/): Grades HTTP response headers from A+ to F inspecting CSP, HSTS, X-Frame-Options, and Permissions-Policy.
+- [Technical SEO & Schema Inspector](https://siteauditor-360.pages.dev/seo-audit/): Deep crawl of title tags, meta descriptions, canonical URLs, robots meta, Open Graph, and JSON-LD structured data.
+- [Image Asset & Crawler Inventory](https://siteauditor-360.pages.dev/image-extractor/): Crawl and inventory all image assets, file formats, byte sizes, and HTTP response statuses.
 - [SEO Meta Comparator](https://siteauditor-360.pages.dev/seo-meta-comparator/): Side-by-side verification of staging vs. production SEO tags to prevent deployment regressions.
 - [QA Testcase Generator Studio](https://siteauditor-360.pages.dev/qa-testcase-generator/): AI-driven automated generation of manual and automated end-to-end test suites.
 
-## Agent & Machine Interaction Endpoints
+## Agent Direct Actions
 
-- [Home & Web Audit Interface](https://siteauditor-360.pages.dev/): Primary web UI accepting target URL inputs.
-- [System Documentation PDF](https://siteauditor-360.pages.dev/SiteAuditor360_System_Documentation.pdf): Complete technical manual and architecture specification.
-- [Extended LLM Full Specification](https://siteauditor-360.pages.dev/llms-full.txt): Deep technical specification including schema dictionaries and evaluation heuristics.
+- [Direct Automated Audit](https://siteauditor-360.pages.dev/?url={target_url}): Initiates full-suite diagnostic audit on the provided target website URL.
+- [WebMCP Tool Manifest](https://siteauditor-360.pages.dev/webmcp.json): Machine-readable Model Context Protocol manifest of all executable audit tools.
 
-## Query Parameters & Direct Actions
+## Optional
 
-Autonomous agents can initiate a targeted audit by appending URL parameters:
-- `https://siteauditor-360.pages.dev/?url={target_url}`: Initiates full-suite diagnostic audit on the provided target website.
-
-## Technical Standards & Compliance
-
-- **Performance**: Google Lighthouse 11+, Chrome UX Report (CrUX) metrics
-- **Accessibility**: W3C WCAG 2.0, 2.1, 2.2 Standards
-- **Security**: OWASP Top 10, Scott Helme SecurityHeaders.com benchmark
-- **Validation**: W3C Nu HTML Checker
+- [Extended Architecture Specification](https://siteauditor-360.pages.dev/llms-full.txt): Deep technical architecture reference including data output schemas and worker models.
+- [System Documentation PDF](https://siteauditor-360.pages.dev/SiteAuditor360_System_Documentation.pdf): Complete technical manual and architecture specification in PDF format.
+- [XML Sitemap](https://siteauditor-360.pages.dev/sitemap.xml): Full XML sitemap indexing all dedicated tool pages and applications.

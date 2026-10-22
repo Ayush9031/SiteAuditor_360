@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "SiteAuditor 360 WebMCP Tools",
+  "version": "1.0.0",
+  "description": "Exposed Web Model Context Protocol tools for autonomous AI agents and web browsers.",
+  "tools": [
+    {
+      "name": "analyze_pagespeed",
+      "description": "Run a real-time Google Lighthouse Core Web Vitals audit for mobile and desktop.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The target website URL to audit (e.g. https://example.com)."
+          }
+        },
+        "required": ["url"]
+      }
+    },
+    {
+      "name": "find_dead_links",
+      "description": "Crawl and detect broken 404 links, loops, redirect chains (301/302), and anchor health.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The target website URL to crawl for broken links."
+          }
+        },
+        "required": ["url"]
+      }
+    },
+    {
+      "name": "audit_accessibility",
+      "description": "Scan WCAG 2.1 and 2.2 Level A, AA, and AAA accessibility issues, ARIA landmarks, and contrast.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The target website URL to scan for accessibility issues."
+          }
+        },
+        "required": ["url"]
+      }
+    },
+    {
+      "name": "validate_w3c_html",
+      "description": "Validate semantic HTML markup against official W3C Nu Html Checker standards.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The target website URL to validate with W3C."
+          }
+        },
+        "required": ["url"]
+      }
+    },
+    {
+      "name": "scan_security_vulnerabilities",
+      "description": "Inspect SSL/TLS cryptographic certificates, exposed ports, and network infrastructure risks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The target domain or website URL to probe for security."
+          }
+        },
+        "required": ["url"]
+      }
+    },
+    {
+      "name": "grade_security_headers",
+      "description": "Evaluate HTTP response headers following Scott Helme / SecurityHeaders.com standards.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The target website URL to inspect security headers."
+          }
+        },
+        "required": ["url"]
+      }
+    },
+    {
+      "name": "audit_technical_seo",
+      "description": "Inspect meta tags, canonical URLs, robots.txt directives, XML sitemaps, OpenGraph cards, and JSON-LD schema.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The target website URL to inspect technical SEO."
+          }
+        },
+        "required": ["url"]
+      }
+    },
+    {
+      "name": "extract_website_images",
+      "description": "Crawl, extract, and inventory all image assets, file formats, byte sizes, and HTTP response statuses.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The target website URL to extract images from."
+          }
+        },
+        "required": ["url"]
+      }
+    }
+  ]
+}
