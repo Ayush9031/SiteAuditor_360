@@ -112,6 +112,23 @@ app.use('/seo-meta-comparator', express.static(path.join(__dirname, 'public/seo-
 registerSeoComparatorRoutes(app);
 app.use('/qa-testcase-generator', express.static(path.join(__dirname, 'public/qa-testcase-generator')));
 registerTestcaseGeneratorRoutes(app);
+
+// Dedicated Tool Page Clean Routes
+const toolRoutes = [
+  'dead-links',
+  'accessibility',
+  'w3c-validator',
+  'security-scan',
+  'accessibility-2',
+  'security-headers',
+  'seo-audit',
+  'image-extractor'
+];
+toolRoutes.forEach(route => {
+  app.get(`/${route}`, (req, res) => res.sendFile(path.join(__dirname, `public/${route}/index.html`)));
+  app.get(`/${route}/`, (req, res) => res.sendFile(path.join(__dirname, `public/${route}/index.html`)));
+});
+
 // Serve favicon for Google Search SERPs & browsers
 app.get('/favicon.ico', (req, res) => res.sendFile(path.join(__dirname, 'public/logo.png')));
 

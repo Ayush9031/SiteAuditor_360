@@ -4,32 +4,72 @@
 
   <url>
        <loc>https://siteauditor-360.pages.dev/</loc>
-       <lastmod>2026-10-21T13:43:36+00:00</lastmod>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
        <priority>1.0000</priority>
   </url>
   <url>
+       <loc>https://siteauditor-360.pages.dev/dead-links/</loc>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
+       <priority>0.9000</priority>
+  </url>
+  <url>
+       <loc>https://siteauditor-360.pages.dev/accessibility/</loc>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
+       <priority>0.9000</priority>
+  </url>
+  <url>
+       <loc>https://siteauditor-360.pages.dev/w3c-validator/</loc>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
+       <priority>0.9000</priority>
+  </url>
+  <url>
+       <loc>https://siteauditor-360.pages.dev/security-scan/</loc>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
+       <priority>0.9000</priority>
+  </url>
+  <url>
+       <loc>https://siteauditor-360.pages.dev/accessibility-2/</loc>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
+       <priority>0.9000</priority>
+  </url>
+  <url>
+       <loc>https://siteauditor-360.pages.dev/security-headers/</loc>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
+       <priority>0.9000</priority>
+  </url>
+  <url>
+       <loc>https://siteauditor-360.pages.dev/seo-audit/</loc>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
+       <priority>0.9000</priority>
+  </url>
+  <url>
+       <loc>https://siteauditor-360.pages.dev/image-extractor/</loc>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
+       <priority>0.9000</priority>
+  </url>
+  <url>
+       <loc>https://siteauditor-360.pages.dev/seo-meta-comparator/</loc>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
+       <priority>0.9000</priority>
+  </url>
+  <url>
+       <loc>https://siteauditor-360.pages.dev/qa-testcase-generator/</loc>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
+       <priority>0.9000</priority>
+  </url>
+  <url>
        <loc>https://siteauditor-360.pages.dev/llms.txt</loc>
-       <lastmod>2026-10-21T13:43:36+00:00</lastmod>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
        <priority>0.8000</priority>
   </url>
   <url>
        <loc>https://siteauditor-360.pages.dev/llms-full.txt</loc>
-       <lastmod>2026-10-21T13:43:36+00:00</lastmod>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
        <priority>0.8000</priority>
   </url>
   <url>
        <loc>https://siteauditor-360.pages.dev/SiteAuditor360_System_Documentation.pdf</loc>
-       <lastmod>2026-10-21T13:43:36+00:00</lastmod>
-       <priority>0.8000</priority>
-  </url>
-  <url>
-       <loc>https://siteauditor-360.pages.dev/seo-meta-comparator/</loc>
-       <lastmod>2026-10-21T13:43:36+00:00</lastmod>
-       <priority>0.8000</priority>
-  </url>
-  <url>
-       <loc>https://siteauditor-360.pages.dev/qa-testcase-generator/</loc>
-       <lastmod>2026-10-21T13:43:36+00:00</lastmod>
+       <lastmod>2026-10-22T05:30:00+00:00</lastmod>
        <priority>0.8000</priority>
   </url>
 </urlset>

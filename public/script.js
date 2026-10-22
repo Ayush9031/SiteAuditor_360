@@ -2168,7 +2168,60 @@ const tabConfig = {
   testcaseGen: { tabId: "tabTestcaseGen", viewId: "testcaseGenView", inputId: "pagespeedUrlInput" }
 };
 
-function switchMainTab(tabName) {
+const tabRoutes = {
+  pagespeed: "/",
+  deadlinks: "/dead-links/",
+  a11yClassic: "/accessibility/",
+  w3c: "/w3c-validator/",
+  security: "/security-scan/",
+  a11y2: "/accessibility-2/",
+  secHeaders: "/security-headers/",
+  seo: "/seo-audit/",
+  imageExtractor: "/image-extractor/",
+  seoComparator: "/seo-meta-comparator/",
+  testcaseGen: "/qa-testcase-generator/"
+};
+
+const routeToTab = {
+  "/": "pagespeed",
+  "/pagespeed": "pagespeed",
+  "/pagespeed/": "pagespeed",
+  "/dead-links": "deadlinks",
+  "/dead-links/": "deadlinks",
+  "/deadlinks": "deadlinks",
+  "/deadlinks/": "deadlinks",
+  "/accessibility": "a11yClassic",
+  "/accessibility/": "a11yClassic",
+  "/w3c-validator": "w3c",
+  "/w3c-validator/": "w3c",
+  "/w3c": "w3c",
+  "/w3c/": "w3c",
+  "/security-scan": "security",
+  "/security-scan/": "security",
+  "/security": "security",
+  "/security/": "security",
+  "/accessibility-2": "a11y2",
+  "/accessibility-2/": "a11y2",
+  "/a11y2": "a11y2",
+  "/a11y2/": "a11y2",
+  "/security-headers": "secHeaders",
+  "/security-headers/": "secHeaders",
+  "/seo-audit": "seo",
+  "/seo-audit/": "seo",
+  "/seo": "seo",
+  "/seo/": "seo",
+  "/image-extractor": "imageExtractor",
+  "/image-extractor/": "imageExtractor",
+  "/seo-meta-comparator": "seoComparator",
+  "/seo-meta-comparator/": "seoComparator",
+  "/qa-testcase-generator": "testcaseGen",
+  "/qa-testcase-generator/": "testcaseGen"
+};
+
+function switchMainTab(tabName, updateUrl = true, event = null) {
+  if (event && event.preventDefault) {
+    event.preventDefault();
+  }
   const currentTab = (tabConfig[tabName] && tabName !== "classic") ? tabName : "pagespeed";
 
   // Capture existing URL from any input
@@ -2215,6 +2268,16 @@ function switchMainTab(tabName) {
     }
   }
 
+  // Update browser address bar and history state if requested
+  if (updateUrl && typeof window !== "undefined" && window.history && window.history.pushState) {
+    const targetRoute = tabRoutes[currentTab] || "/";
+    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+    const targetPath = targetRoute.replace(/\/+$/, '') || '/';
+    if (currentPath !== targetPath) {
+      window.history.pushState({ tab: currentTab }, "", targetRoute);
+    }
+  }
+
   // Trigger iframe height & theme adjustment if switching to embedded modules
   if (currentTab === "seoComparator" || currentTab === "testcaseGen") {
     if (typeof syncThemeToIframes === "function") {
@@ -2227,6 +2290,32 @@ function switchMainTab(tabName) {
     }
   }
 }
+
+// Handle browser Back / Forward buttons & URL popstate
+if (typeof window !== "undefined") {
+  window.addEventListener('popstate', (e) => {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    const matchingTab = (e.state && e.state.tab) || routeToTab[path] || routeToTab[window.location.pathname];
+    if (matchingTab) {
+      switchMainTab(matchingTab, false);
+    }
+  });
+
+  // Initialize route sync on DOM load if landed on a specific URL or hash
+  document.addEventListener('DOMContentLoaded', () => {
+    const hash = window.location.hash.replace(/^#/, '');
+    if (hash && tabConfig[hash]) {
+      switchMainTab(hash, false);
+      return;
+    }
+    const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    const matchingTab = routeToTab[path] || routeToTab[window.location.pathname];
+    if (matchingTab && matchingTab !== "pagespeed") {
+      switchMainTab(matchingTab, false);
+    }
+  });
+}
+
 
 async function runAccessibilityTest2() {
   let url = document.getElementById("a11y2UrlInput").value.trim();

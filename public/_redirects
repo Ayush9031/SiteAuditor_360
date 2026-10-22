@@ -2,6 +2,24 @@
 /api/* /api/:splat 200
 /pagespeed /pagespeed 200
 
+# Dedicated Tool Pages (Cloudflare Pages Clean URL Rewrites)
+/dead-links /dead-links/index.html 200
+/dead-links/* /dead-links/index.html 200
+/accessibility /accessibility/index.html 200
+/accessibility/* /accessibility/index.html 200
+/w3c-validator /w3c-validator/index.html 200
+/w3c-validator/* /w3c-validator/index.html 200
+/security-scan /security-scan/index.html 200
+/security-scan/* /security-scan/index.html 200
+/accessibility-2 /accessibility-2/index.html 200
+/accessibility-2/* /accessibility-2/index.html 200
+/security-headers /security-headers/index.html 200
+/security-headers/* /security-headers/index.html 200
+/seo-audit /seo-audit/index.html 200
+/seo-audit/* /seo-audit/index.html 200
+/image-extractor /image-extractor/index.html 200
+/image-extractor/* /image-extractor/index.html 200
+
 # Sub-apps
 /qa-testcase-generator/* /qa-testcase-generator/index.html 200
 /seo-meta-comparator/* /seo-meta-comparator/index.html 200

@@ -327,9 +327,9 @@
   </style>
 
   <!-- Synchronous Loading for Main Stylesheet (No FOUC) -->
-  <link rel="stylesheet" href="style.css">
-  <link rel="icon" type="image/png" href="logo-36.png">
-  <link rel="apple-touch-icon" href="logo-36.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" type="image/png" href="/logo-36.png">
+  <link rel="apple-touch-icon" href="/logo-36.png">
 </head>
 <body>
 
@@ -338,8 +338,8 @@
     <div class="logo-container">
       <a href="/" style="display:flex; align-items:center; gap:10px; text-decoration:none; color:inherit;">
         <picture>
-          <source srcset="logo-36.webp" type="image/webp">
-          <img src="logo-36.png" alt="SiteAuditor 360 Logo" class="app-logo" width="36" height="36" fetchpriority="high">
+          <source srcset="/logo-36.webp" type="image/webp">
+          <img src="/logo-36.png" alt="SiteAuditor 360 Logo" class="app-logo" width="36" height="36" fetchpriority="high">
         </picture>
         <span class="logo-title-text" style="font-weight:700; font-size:1.25rem; font-family:var(--font-heading); color:var(--color-text);">SiteAuditor 360</span>
       </a>
@@ -365,43 +365,43 @@
 <!-- GLOBAL TAB SWITCHER BAR -->
 <div class="dashboard-tabs-bar">
   <div class="tabs-container" role="tablist" aria-label="Auditor Tool Modules">
-    <button class="nav-tab active" id="tabPagespeed" onclick="switchMainTab('pagespeed')">
+    <a href="/" class="nav-tab active" id="tabPagespeed" onclick="switchMainTab('pagespeed', true, event)">
       <span>🚀 PageSpeed</span>
-    </button>
-    <button class="nav-tab" id="tabDeadlinks" onclick="switchMainTab('deadlinks')">
+    </a>
+    <a href="/dead-links/" class="nav-tab" id="tabDeadlinks" onclick="switchMainTab('deadlinks', true, event)">
       <span>🔗 Dead Links</span>
-    </button>
-    <button class="nav-tab" id="tabA11yClassic" onclick="switchMainTab('a11yClassic')">
+    </a>
+    <a href="/accessibility/" class="nav-tab" id="tabA11yClassic" onclick="switchMainTab('a11yClassic', true, event)">
       <span>♿ Accessibility</span>
-    </button>
-    <button class="nav-tab" id="tabW3c" onclick="switchMainTab('w3c')">
+    </a>
+    <a href="/w3c-validator/" class="nav-tab" id="tabW3c" onclick="switchMainTab('w3c', true, event)">
       <span>🧾 W3C Validator</span>
-    </button>
-    <button class="nav-tab" id="tabSecurity" onclick="switchMainTab('security')">
+    </a>
+    <a href="/security-scan/" class="nav-tab" id="tabSecurity" onclick="switchMainTab('security', true, event)">
       <span>🛡️ Security Scan</span>
-    </button>
-    <button class="nav-tab" id="tabA11y2" onclick="switchMainTab('a11y2')">
+    </a>
+    <a href="/accessibility-2/" class="nav-tab" id="tabA11y2" onclick="switchMainTab('a11y2', true, event)">
       <span>♿ Accessibility 2</span>
       <span class="tab-badge-new">WCAG 2.2</span>
-    </button>
-    <button class="nav-tab" id="tabSecHeaders" onclick="switchMainTab('secHeaders')">
+    </a>
+    <a href="/security-headers/" class="nav-tab" id="tabSecHeaders" onclick="switchMainTab('secHeaders', true, event)">
       <span>🛡️ Security Headers</span>
-    </button>
-    <button class="nav-tab" id="tabSeo" onclick="switchMainTab('seo')">
+    </a>
+    <a href="/seo-audit/" class="nav-tab" id="tabSeo" onclick="switchMainTab('seo', true, event)">
       <span>🔍 SEO Audit</span>
-    </button>
-    <button class="nav-tab" id="tabImageExtractor" onclick="switchMainTab('imageExtractor')">
+    </a>
+    <a href="/image-extractor/" class="nav-tab" id="tabImageExtractor" onclick="switchMainTab('imageExtractor', true, event)">
       <span>🖼️ Image Extractor</span>
       <span class="tab-badge-new">PRO</span>
-    </button>
-    <button class="nav-tab" id="tabSeoComparator" onclick="switchMainTab('seoComparator')">
+    </a>
+    <a href="/seo-meta-comparator/" class="nav-tab" id="tabSeoComparator" onclick="switchMainTab('seoComparator', true, event)">
       <span>⚖️ SEO Meta Comparator</span>
       <span class="tab-badge-new">NEW</span>
-    </button>
-    <button class="nav-tab" id="tabTestcaseGen" onclick="switchMainTab('testcaseGen')">
+    </a>
+    <a href="/qa-testcase-generator/" class="nav-tab" id="tabTestcaseGen" onclick="switchMainTab('testcaseGen', true, event)">
       <span>🧪 Test Case Generator</span>
       <span class="tab-badge-new">PRO</span>
-    </button>
+    </a>
   </div>
 </div>
 
@@ -2034,12 +2034,14 @@
 <footer class="app-footer">
   <div class="footer-container">
     <div class="footer-links" style="display:flex; flex-wrap:wrap; justify-content:center; gap:16px; margin-bottom:12px;">
-      <a href="/#pagespeed" onclick="switchMainTab('pagespeed')">PageSpeed &amp; Core Web Vitals</a>
-      <a href="/#pagespeed" onclick="switchMainTab('pagespeed')">Core Web Vitals</a>
-      <a href="/#seo" onclick="switchMainTab('seo')">Technical SEO</a>
-      <a href="/#secHeaders" onclick="switchMainTab('secHeaders')">Security Headers</a>
-      <a href="/#a11y2" onclick="switchMainTab('a11y2')">WCAG 2.2 A11y</a>
-      <a href="/#deadlinks" onclick="switchMainTab('deadlinks')">Dead Links</a>
+      <a href="/pagespeed/" onclick="switchMainTab('pagespeed', true, event)">PageSpeed &amp; Core Web Vitals</a>
+      <a href="/seo-audit/" onclick="switchMainTab('seo', true, event)">Technical SEO</a>
+      <a href="/security-headers/" onclick="switchMainTab('secHeaders', true, event)">Security Headers</a>
+      <a href="/accessibility-2/" onclick="switchMainTab('a11y2', true, event)">WCAG 2.2 A11y</a>
+      <a href="/dead-links/" onclick="switchMainTab('deadlinks', true, event)">Dead Links</a>
+      <a href="/w3c-validator/" onclick="switchMainTab('w3c', true, event)">W3C Validator</a>
+      <a href="/security-scan/" onclick="switchMainTab('security', true, event)">Security Scan</a>
+      <a href="/image-extractor/" onclick="switchMainTab('imageExtractor', true, event)">Image Extractor</a>
       <a href="/seo-meta-comparator/">SEO Comparator</a>
       <a href="/qa-testcase-generator/">QA Testcase Studio</a>
       <a href="/llms.txt" target="_blank" style="color:var(--color-blue); font-weight:600;">🤖 Agentic Spec (llms.txt)</a>
@@ -2047,8 +2049,8 @@
     </div>
     <div class="footer-brand" style="margin-bottom:8px;">
       <picture>
-        <source srcset="logo-36.webp" type="image/webp">
-        <img src="logo-36.png" alt="SiteAuditor 360 Logo" class="footer-logo" width="28" height="28" loading="lazy" style="height:28px; width:28px;">
+        <source srcset="/logo-36.webp" type="image/webp">
+        <img src="/logo-36.png" alt="SiteAuditor 360 Logo" class="footer-logo" width="28" height="28" loading="lazy" style="height:28px; width:28px;">
       </picture>
       <span style="font-weight:600; font-size:18px; color:var(--color-text);">SiteAuditor 360</span>
     </div>
@@ -2064,7 +2066,7 @@
   </div>
 </footer>
 
-<script src="analytics-tracker.js" defer></script>
-<script src="script.js" defer></script>
+<script src="/analytics-tracker.js" defer></script>
+<script src="/script.js" defer></script>
 </body>
 </html>

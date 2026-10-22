@@ -9,6 +9,14 @@ Allow: /script.js
 Allow: /manifest.webmanifest
 Allow: /qa-testcase-generator/
 Allow: /seo-meta-comparator/
+Allow: /dead-links/
+Allow: /accessibility/
+Allow: /w3c-validator/
+Allow: /security-scan/
+Allow: /accessibility-2/
+Allow: /security-headers/
+Allow: /seo-audit/
+Allow: /image-extractor/
 Allow: /SiteAuditor360_System_Documentation.pdf
 Disallow: /api/
 
