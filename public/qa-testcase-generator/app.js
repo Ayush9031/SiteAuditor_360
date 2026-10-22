@@ -986,28 +986,46 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/'/g, '&#039;');
   }
 
-  // Notify parent window to auto-expand iframe height
+  // Notify parent window to auto-expand iframe height smoothly without jitter/oscillation
+  let lastReportedHeight = 0;
   function notifyParentHeight() {
     try {
       const hero = document.querySelector('.hero-search');
       const main = document.querySelector('.main-container');
       let h = 0;
-      if (hero && main) {
-        h = (hero.offsetHeight || 0) + (main.scrollHeight || main.offsetHeight || 0) + 15;
+
+      // Keep default height while fonts are still loading to prevent layout shifts
+      const fontsLoading = document.fonts && document.fonts.status === 'loading';
+      if (!fontsLoading && hero && main && hero.offsetHeight > 50 && main.offsetHeight > 50) {
+        h = Math.max(Math.ceil((hero.offsetHeight || 0) + (main.scrollHeight || main.offsetHeight || 0) + 16), 535);
       } else {
-        h = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+        h = 535;
       }
-      window.parent.postMessage({ type: 'RESIZE_IFRAME', iframeId: 'testcaseGen', height: h }, '*');
+      // Apply deadzone: only postMessage if height changed by more than 3px
+      if (Math.abs(h - lastReportedHeight) > 3) {
+        lastReportedHeight = h;
+        window.parent.postMessage({ type: 'RESIZE_IFRAME', iframeId: 'testcaseGen', height: h }, '*');
+      }
     } catch (e) {}
   }
 
+  // Initial notification and on window resize
   notifyParentHeight();
   window.addEventListener('resize', notifyParentHeight);
-  setInterval(notifyParentHeight, 500);
 
+  // Sync once fonts have finished loading
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      notifyParentHeight();
+    });
+  }
+
+  // ResizeObserver fires only when content dimensions actually change
   if (window.ResizeObserver) {
     const main = document.querySelector('.main-container');
-    const ro = new ResizeObserver(notifyParentHeight);
+    const ro = new ResizeObserver(() => {
+      notifyParentHeight();
+    });
     if (main) ro.observe(main);
     ro.observe(document.body);
   }

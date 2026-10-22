@@ -4085,10 +4085,20 @@ if (document.readyState === 'loading') {
 // ═══════════════════════════════════════════════════════════════
 // SEAMLESS IFRAME AUTO-RESIZING & FULL-WIDTH CONTAINER MANAGER
 // ═══════════════════════════════════════════════════════════════
+function setIframeHeightStable(iframe, targetHeight, fallbackMin = 480) {
+  if (!iframe) return;
+  const desiredHeight = Math.max(Math.ceil(targetHeight), fallbackMin);
+  const currentHeight = parseInt(iframe.style.height || iframe.offsetHeight || 0, 10);
+  // DEADZONE: Never trigger layout shift if difference is <= 3px
+  if (Math.abs(currentHeight - desiredHeight) > 3) {
+    iframe.style.height = desiredHeight + 'px';
+  }
+}
+
 function syncAllIframesHeight() {
   const iframes = [
-    { id: 'seoComparatorIframe', fallbackMin: 480 },
-    { id: 'testcaseGenIframe', fallbackMin: 480 }
+    { id: 'seoComparatorIframe', fallbackMin: 520 },
+    { id: 'testcaseGenIframe', fallbackMin: 535 }
   ];
 
   iframes.forEach(({ id, fallbackMin }) => {
@@ -4103,6 +4113,10 @@ function syncAllIframesHeight() {
         if (doc.documentElement && doc.documentElement.getAttribute('data-theme') !== currentTheme) {
           doc.documentElement.setAttribute('data-theme', currentTheme);
         }
+
+        // If iframe or container is hidden (display: none), skip measuring height
+        if (iframe.offsetParent === null) return;
+
         // Suppress inner vertical scrollbar so only parent page manages scrolling smoothly
         if (doc.documentElement && doc.documentElement.style.overflowY !== 'hidden') {
           doc.documentElement.style.overflowY = 'hidden';
@@ -4118,30 +4132,27 @@ function syncAllIframesHeight() {
         if (id === 'seoComparatorIframe') {
           const root = doc.getElementById('root');
           const app = doc.querySelector('.app-container');
-          if (app) {
+          if (app && app.offsetHeight > 50) {
             calculatedHeight = app.scrollHeight || app.offsetHeight;
-          } else if (root) {
+          } else if (root && root.offsetHeight > 50) {
             calculatedHeight = root.scrollHeight || root.offsetHeight;
           } else {
-            calculatedHeight = doc.body.scrollHeight;
+            calculatedHeight = fallbackMin;
           }
         } else if (id === 'testcaseGenIframe') {
           const hero = doc.querySelector('.hero-search');
           const main = doc.querySelector('.main-container');
-          if (hero && main) {
+          if (hero && main && hero.offsetHeight > 50 && main.offsetHeight > 50) {
             calculatedHeight = (hero.offsetHeight || 0) + (main.scrollHeight || main.offsetHeight || 0);
           } else {
-            calculatedHeight = doc.body.scrollHeight;
+            calculatedHeight = fallbackMin;
           }
         } else {
-          calculatedHeight = doc.body.scrollHeight;
+          calculatedHeight = (doc.body && doc.body.offsetHeight > 50) ? doc.body.scrollHeight : fallbackMin;
         }
 
-        const trueHeight = Math.max(calculatedHeight + 15, fallbackMin);
-        const newHeightPx = trueHeight + 'px';
-        if (iframe.style.height !== newHeightPx) {
-          iframe.style.height = newHeightPx;
-        }
+        const trueHeight = Math.max(Math.ceil(calculatedHeight) + 16, fallbackMin);
+        setIframeHeightStable(iframe, trueHeight, fallbackMin);
       }
     } catch (e) {
       // In case of cross-origin or security restrictions
@@ -4158,18 +4169,16 @@ window.addEventListener('message', (event) => {
 
     if (targetId) {
       const iframe = document.getElementById(targetId);
-      if (iframe && event.data.height) {
-        const h = Math.max(event.data.height + 15, 480);
-        iframe.style.height = h + 'px';
+      if (iframe && typeof event.data.height === 'number') {
+        if (iframe.offsetParent === null) return;
+        const fallback = targetId === 'testcaseGenIframe' ? 535 : 520;
+        setIframeHeightStable(iframe, event.data.height, fallback);
       }
     }
   }
 });
 
-// Periodic observer to catch dynamic content expansion (e.g. 117 generated test cases or extracted URLs)
-setInterval(syncAllIframesHeight, 600);
-
-// Also sync on window resize & tab switch
+// Sync on window resize & orientation change
 window.addEventListener('resize', syncAllIframesHeight);
 
 // Attach onload event to iframes
@@ -4179,8 +4188,6 @@ window.addEventListener('resize', syncAllIframesHeight);
     iframe.addEventListener('load', () => {
       syncThemeToIframes();
       syncAllIframesHeight();
-      setTimeout(syncAllIframesHeight, 500);
-      setTimeout(syncAllIframesHeight, 1500);
     });
   }
 });
