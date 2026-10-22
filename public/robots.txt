@@ -62,4 +62,4 @@ Disallow: /api/
 
 # Sitemap and Agentic Specifications
 Sitemap: https://siteauditor-360.pages.dev/sitemap.xml
-llms-txt: https://siteauditor-360.pages.dev/llms.txt
+# LLMs Specification: https://siteauditor-360.pages.dev/llms.txt
