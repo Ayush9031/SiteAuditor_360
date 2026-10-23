@@ -4562,3 +4562,198 @@ button.btn-stop:active {
     grid-template-columns: 1fr !important;
   }
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   PREMIUM 60FPS ANIMATIONS & MICRO-INTERACTIONS (Layout-Stable & Smooth)
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Global Smooth Scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* 1. View Switch Entrance Animation (Zero CLS layout shift) */
+.tab-tool-view:not(.hidden),
+.multi-tool-view:not(.hidden) {
+  animation: viewFadeSlideIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+@keyframes viewFadeSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 2. Navigation Tabs Micro-Interactions */
+.nav-tab {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 0.2s ease,
+              border-color 0.2s ease,
+              box-shadow 0.2s ease !important;
+  position: relative;
+}
+
+.nav-tab:hover {
+  transform: translateY(-1.5px);
+}
+
+.nav-tab:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.nav-tab.active {
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.22) !important;
+}
+
+/* 3. Badge Glow Pulse Animation */
+.tab-badge-new {
+  animation: badgeGlowPulse 2.8s infinite ease-in-out;
+}
+
+@keyframes badgeGlowPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35);
+  }
+  50% {
+    transform: scale(1.05);
+    box-shadow: 0 0 8px 1px rgba(37, 99, 235, 0.3);
+  }
+}
+
+/* 4. Search Bar & Inputs Focus Animations */
+.search-bar input {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease !important;
+}
+
+.search-bar input:focus {
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16), 0 2px 12px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* 5. Primary Action Buttons Hover Lift & Tap Ripple */
+.search-bar button:not(.btn-stop),
+.btn-primary,
+.btn-run {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 0.2s ease !important;
+}
+
+.search-bar button:not(.btn-stop):hover,
+.btn-primary:hover,
+.btn-run:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -4px rgba(37, 99, 235, 0.35) !important;
+}
+
+.search-bar button:not(.btn-stop):active,
+.btn-primary:active,
+.btn-run:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* 6. Card Hover Depth Elevation */
+.seo-feature-card,
+.metric-card,
+.score-card,
+.engine-card,
+.summary-stat-card,
+.speed-panel {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.25s ease !important;
+}
+
+.seo-feature-card:hover,
+.metric-card:hover,
+.score-card:hover,
+.engine-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.09), 0 0 0 1px rgba(37, 99, 235, 0.15) !important;
+}
+
+[data-theme="dark"] .seo-feature-card:hover,
+[data-theme="dark"] .metric-card:hover,
+[data-theme="dark"] .score-card:hover,
+[data-theme="dark"] .engine-card:hover {
+  box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(96, 165, 250, 0.25) !important;
+}
+
+/* 7. Results Container Smooth Slide Up */
+.results-container:not(.hidden) {
+  animation: resultsSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes resultsSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 8. Accordion FAQ Smooth Toggle */
+.faq-accordion details summary {
+  transition: color 0.2s ease, background-color 0.2s ease;
+  cursor: pointer;
+}
+
+.faq-accordion details[open] summary svg,
+.faq-accordion details[open] .accordion-chevron {
+  transform: rotate(180deg);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 9. Interactive Footer Links Pill Animation */
+.footer-links a {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 8px;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              color 0.2s ease,
+              background-color 0.2s ease !important;
+}
+
+.footer-links a:hover {
+  transform: translateY(-2px);
+  background-color: rgba(37, 99, 235, 0.08);
+  color: var(--color-blue) !important;
+}
+
+.footer-links a:active {
+  transform: translateY(0);
+}
+
+[data-theme="dark"] .footer-links a:hover {
+  background-color: rgba(59, 130, 246, 0.15);
+  color: #93c5fd !important;
+}
+
+/* 10. Senior Accessibility: Respect Reduced Motion Preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .tab-tool-view:not(.hidden),
+  .multi-tool-view:not(.hidden),
+  .results-container:not(.hidden) {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+

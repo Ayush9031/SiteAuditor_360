@@ -2284,6 +2284,9 @@ function switchMainTab(tabName, updateUrl = true, event = null) {
     if (activeTabEl) {
       activeTabEl.classList.add("active");
       activeTabEl.setAttribute("aria-selected", "true");
+      try {
+        activeTabEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      } catch(_) {}
     }
     if (activeViewEl) {
       activeViewEl.classList.remove("hidden");
@@ -2322,6 +2325,15 @@ function switchMainTab(tabName, updateUrl = true, event = null) {
       syncAllIframesHeight();
       setTimeout(syncAllIframesHeight, 300);
       setTimeout(syncAllIframesHeight, 800);
+    }
+  }
+
+  // Smoothly scroll to the very top of the page on any tab switch event
+  if (event) {
+    try {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (_) {
+      window.scrollTo(0, 0);
     }
   }
 }

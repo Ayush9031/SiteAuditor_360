@@ -142,10 +142,33 @@
           color: #ffffff !important;
           background: #2563eb !important;
         }
+        :root:not([data-theme="light"]) #standaloneNav {
+          background: rgba(17, 24, 39, 0.95) !important;
+          border-bottom-color: #1f2a3e !important;
+        }
+        :root:not([data-theme="light"]) #standaloneNav a {
+          color: #60a5fa !important;
+        }
+        :root:not([data-theme="light"]) #standaloneNav span {
+          color: #94a3b8 !important;
+        }
       }
     </style>
   </head>
   <body>
+    <div id="standaloneNav" style="display:none; padding:12px 20px; background:rgba(255,255,255,0.95); backdrop-filter:blur(10px); border-bottom:1px solid #e2e8f0; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:99999; box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+      <a href="/" style="display:inline-flex; align-items:center; gap:8px; text-decoration:none; color:#2563eb; font-weight:700; font-size:14px; font-family:'Inter',system-ui,sans-serif; transition:transform 0.2s ease;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        <span>Back to SiteAuditor 360 Full Suite</span>
+      </a>
+      <span style="font-size:12px; color:#64748b; font-weight:600; font-family:'Inter',system-ui,sans-serif;">SEO Meta Inspector &amp; Comparator</span>
+    </div>
+    <script>
+      if (typeof window !== 'undefined' && window.self === window.top) {
+        var sNav = document.getElementById('standaloneNav');
+        if (sNav) sNav.style.display = 'flex';
+      }
+    </script>
     <div id="root"></div>
     <script>
       (function() {
