@@ -19,6 +19,7 @@ Allow: /seo-audit/
 Allow: /image-extractor/
 Allow: /SiteAuditor360_System_Documentation.pdf
 Disallow: /api/
+Disallow: /pagespeed
 
 # Explicit AI Agent & LLM Crawler Directives (Agentic Browsing)
 User-agent: GPTBot
@@ -55,11 +56,14 @@ Allow: /
 User-agent: Googlebot
 Allow: /
 Disallow: /api/
+Disallow: /pagespeed
 
 User-agent: Bingbot
 Allow: /
 Disallow: /api/
+Disallow: /pagespeed
 
-# Sitemap and Agentic Specifications
+# Sitemap Specifications
 Sitemap: https://siteauditor-360.pages.dev/sitemap.xml
+Sitemap: https://siteauditor-360.pages.dev/sitemap_index.xml
 # LLMs Specification: https://siteauditor-360.pages.dev/llms.txt
