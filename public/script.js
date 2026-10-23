@@ -389,8 +389,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "securityUrlInput", handler: runSingleSecurity },
     { id: "a11y2UrlInput", handler: runAccessibilityTest2 },
     { id: "secHeadersUrlInput", handler: runSecurityHeadersScan },
-    { id: "singleSeoUrl", handler: runSingleSeo },
-    { id: "ieTargetUrl", handler: () => document.getElementById("ieForm")?.dispatchEvent(new Event("submit")) }
+    { id: "singleSeoUrl", handler: runSingleSeo }
   ];
 
   enterBindings.forEach(({ id, handler }) => {
@@ -3701,7 +3700,7 @@ function initImageExtractorModule() {
     ieCurrentFilter = 'all';
   }
 
-  function stopIeScan() {
+  function stopIeScan(isSuccess = false) {
     if (ieRenderRaf) {
       cancelAnimationFrame(ieRenderRaf);
       ieRenderRaf = null;
@@ -3715,8 +3714,16 @@ function initImageExtractorModule() {
     if (btnLabel) btnLabel.textContent = 'Launch Audit';
     if (btnCancel) btnCancel.classList.add('hidden');
     const scanStatus = document.getElementById('ieScanStatus');
-    if (scanStatus) scanStatus.textContent = 'Scan halted.';
-    logToIeConsole('Audit stream closed.', 'warning');
+    if (scanStatus) {
+      if (isSuccess || ieImagesData.length > 0) {
+        scanStatus.textContent = 'Audit complete.';
+      } else {
+        scanStatus.textContent = 'Scan halted.';
+      }
+    }
+    if (!isSuccess && ieImagesData.length === 0) {
+      logToIeConsole('Audit stream closed.', 'warning');
+    }
 
     if (ieImagesData.length > 0) {
       const btnCsv = document.getElementById('ieBtnExportCsv'); if (btnCsv) btnCsv.disabled = false;
@@ -3958,20 +3965,23 @@ function initImageExtractorModule() {
       } catch (_) {}
     });
 
-    ieActiveEventSource.addEventListener('page-scraped', (e) => {
+    const handleScraped = (e) => {
       try {
         const d = JSON.parse(e.data);
         const p = document.getElementById('ieStatPages'); if (p) p.textContent = d.totalPagesCrawled;
         const i = document.getElementById('ieStatImages'); if (i) i.textContent = d.totalUniqueImages;
         logToIeConsole(`Scraped ${d.url} (found ${d.imagesFound} images)`, 'success');
       } catch (_) {}
-    });
+    };
+
+    ieActiveEventSource.addEventListener('page-scraped', handleScraped);
+    ieActiveEventSource.addEventListener('page-crawled', handleScraped);
 
     ieActiveEventSource.addEventListener('image-checked', (e) => {
       try {
         const d = JSON.parse(e.data);
         const existingIdx = ieImagesData.findIndex(im => im.url === d.url);
-        const item = { url: d.url, pages: d.pages, format: d.format, status: d.status, size: d.size, error: d.error };
+        const item = { url: d.url, pages: d.pages, format: d.format, status: d.status, size: d.size, error: d.error, isLogo: d.isLogo, isVideo: d.isVideo, isAudio: d.isAudio };
         if (existingIdx > -1) ieImagesData[existingIdx] = item;
         else ieImagesData.push(item);
 
@@ -3980,43 +3990,63 @@ function initImageExtractorModule() {
           const pb = document.getElementById('ieProgressBar'); if (pb) pb.style.width = `${pct}%`;
           const sp = document.getElementById('ieScanPercent'); if (sp) sp.textContent = `${pct}%`;
           const st = document.getElementById('ieScanStatus'); if (st) st.textContent = `Analyzing image formats & links (${d.checkedCount}/${d.totalCount})`;
+        } else if (ieImagesData.length > 0) {
+          const st = document.getElementById('ieScanStatus'); if (st) st.textContent = `Discovered ${ieImagesData.length} media assets...`;
         }
 
         scheduleIeTableRender();
       } catch (_) {}
     });
 
-    ieActiveEventSource.addEventListener('done', (e) => {
+    const handleDone = (e) => {
       try {
-        const d = JSON.parse(e.data);
-        logToIeConsole(`Scan complete! Audited ${d.totalImagesFound} images across ${d.totalPagesCrawled} pages.`, 'success');
+        let d = {};
+        try { d = JSON.parse(e.data); } catch (_) {}
+        const totalImgs = d.totalImagesFound || (d.images ? d.images.length : ieImagesData.length);
+        const totalPgs = d.totalPagesCrawled || parseInt(document.getElementById('ieStatPages')?.textContent || '1', 10);
+        logToIeConsole(`Scan complete! Audited ${totalImgs} images across ${totalPgs} pages.`, 'success');
         if (d.images && d.images.length > 0) ieImagesData = d.images;
         const pb = document.getElementById('ieProgressBar'); if (pb) pb.style.width = '100%';
         const sp = document.getElementById('ieScanPercent'); if (sp) sp.textContent = '100%';
         const st = document.getElementById('ieScanStatus'); if (st) st.textContent = 'Audit complete.';
-        stopIeScan();
         if (ieRenderRaf) {
           cancelAnimationFrame(ieRenderRaf);
           ieRenderRaf = null;
         }
         updateIeMetrics();
         renderIeTable();
+        stopIeScan(true);
       } catch (_) {}
-    });
+    };
+
+    ieActiveEventSource.addEventListener('done', handleDone);
+    ieActiveEventSource.addEventListener('complete', handleDone);
 
     ieActiveEventSource.addEventListener('error', (e) => {
+      // If images have already been received and stream finished, finalize gracefully
+      if (ieImagesData.length > 0) {
+        handleDone({ data: JSON.stringify({ totalImagesFound: ieImagesData.length, totalPagesCrawled: parseInt(document.getElementById('ieStatPages')?.textContent || '1', 10), images: ieImagesData }) });
+        return;
+      }
       let msg = 'Stream connection terminated.';
       try { const d = JSON.parse(e.data); msg = d.message || msg; } catch (_) {}
       logToIeConsole(msg, 'error');
       const st = document.getElementById('ieScanStatus'); if (st) st.textContent = 'Scan encountered an issue.';
-      stopIeScan();
+      stopIeScan(false);
     });
   }
 
+  let isIeSubmitting = false;
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (ieActiveEventSource) { stopIeScan(); return; }
+      if (isIeSubmitting) return;
+      isIeSubmitting = true;
+      setTimeout(() => { isIeSubmitting = false; }, 400);
+
+      if (ieActiveEventSource) {
+        stopIeScan(false);
+      }
 
       let url = targetUrlInput ? targetUrlInput.value.trim() : '';
       if (!url) return;
