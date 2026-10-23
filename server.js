@@ -122,7 +122,8 @@ const toolRoutes = [
   'accessibility-2',
   'security-headers',
   'seo-audit',
-  'image-extractor'
+  'image-extractor',
+  'qa-testcase-generator'
 ];
 toolRoutes.forEach(route => {
   app.get(`/${route}`, (req, res) => res.sendFile(path.join(__dirname, `public/${route}/index.html`)));

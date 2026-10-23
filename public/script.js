@@ -4182,8 +4182,8 @@ function setIframeHeightStable(iframe, targetHeight, fallbackMin = 480) {
   if (!iframe) return;
   const desiredHeight = Math.max(Math.ceil(targetHeight), fallbackMin);
   const currentHeight = parseInt(iframe.style.height || iframe.offsetHeight || 0, 10);
-  // DEADZONE: Never trigger layout shift if difference is < 2px
-  if (Math.abs(currentHeight - desiredHeight) >= 2) {
+  // DEADZONE: Only update height if difference is >= 8px to prevent micro-expansion loops
+  if (Math.abs(currentHeight - desiredHeight) >= 8) {
     iframe.style.height = desiredHeight + 'px';
   }
 }
@@ -4191,7 +4191,7 @@ function setIframeHeightStable(iframe, targetHeight, fallbackMin = 480) {
 function syncAllIframesHeight() {
   const iframes = [
     { id: 'seoComparatorIframe', fallbackMin: 520 },
-    { id: 'testcaseGenIframe', fallbackMin: 535 }
+    { id: 'testcaseGenIframe', fallbackMin: 480 }
   ];
 
   iframes.forEach(({ id, fallbackMin }) => {
@@ -4210,7 +4210,7 @@ function syncAllIframesHeight() {
         // If iframe or container is hidden (display: none), skip measuring height
         if (iframe.offsetParent === null) return;
 
-        // Suppress inner vertical scrollbar so only parent page manages scrolling smoothly
+        // Suppress inner vertical scrollbar so parent page manages scrolling smoothly
         if (doc.documentElement && doc.documentElement.style.overflowY !== 'hidden') {
           doc.documentElement.style.overflowY = 'hidden';
         }
@@ -4235,16 +4235,14 @@ function syncAllIframesHeight() {
         } else if (id === 'testcaseGenIframe') {
           const hero = doc.querySelector('.hero-search');
           const main = doc.querySelector('.main-container');
-          const bodyH = doc.body ? (doc.body.scrollHeight || doc.body.offsetHeight || 0) : 0;
-          const docH = doc.documentElement ? doc.documentElement.scrollHeight : 0;
           const heroH = hero ? (hero.offsetHeight || 0) : 0;
-          const mainH = main ? (main.scrollHeight || main.offsetHeight || 0) : 0;
-          calculatedHeight = Math.max(bodyH, docH, heroH + mainH, fallbackMin);
+          const mainH = main ? (main.offsetHeight || 0) : 0;
+          calculatedHeight = heroH + mainH + 24;
         } else {
           calculatedHeight = (doc.body && doc.body.offsetHeight > 50) ? doc.body.scrollHeight : fallbackMin;
         }
 
-        const trueHeight = Math.max(Math.ceil(calculatedHeight) + 20, fallbackMin);
+        const trueHeight = Math.max(Math.ceil(calculatedHeight), fallbackMin);
         setIframeHeightStable(iframe, trueHeight, fallbackMin);
       }
     } catch (e) {
@@ -4263,7 +4261,7 @@ window.addEventListener('message', (event) => {
     if (targetId) {
       const iframe = document.getElementById(targetId);
       if (iframe && typeof event.data.height === 'number') {
-        const fallback = targetId === 'testcaseGenIframe' ? 535 : 520;
+        const fallback = targetId === 'testcaseGenIframe' ? 480 : 520;
         iframe._pendingHeight = event.data.height;
         if (iframe.offsetParent === null) return;
         setIframeHeightStable(iframe, event.data.height, fallback);
@@ -4288,15 +4286,16 @@ window.addEventListener('resize', () => {
       syncAllIframesHeight();
       try {
         const doc = iframe.contentDocument || iframe.contentWindow?.document;
-        if (doc && doc.body && window.ResizeObserver) {
+        if (doc && window.ResizeObserver) {
           const ro = new ResizeObserver(() => {
             syncAllIframesHeight();
           });
-          ro.observe(doc.body);
           const main = doc.querySelector('.main-container');
           if (main) ro.observe(main);
           const results = doc.getElementById('resultsWorkspace');
           if (results) ro.observe(results);
+          const app = doc.querySelector('.app-container');
+          if (app) ro.observe(app);
         }
       } catch (_) {}
     });

@@ -19,7 +19,10 @@
 /seo-audit/* /seo-audit/index.html 200
 /image-extractor /image-extractor/index.html 200
 /image-extractor/* /image-extractor/index.html 200
+/qa-testcase-generator /qa-testcase-generator/index.html 200
+/qa-testcase-generator/ /qa-testcase-generator/index.html 200
+/qa-testcase-generator/frame.html /qa-testcase-generator/frame.html 200
 
 # Sub-apps
-/qa-testcase-generator/* /qa-testcase-generator/index.html 200
 /seo-meta-comparator/* /seo-meta-comparator/index.html 200
+

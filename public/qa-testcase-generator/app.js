@@ -995,29 +995,22 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/'/g, '&#039;');
   }
 
-  // Seamless parent-iframe auto-expansion manager (Zero clipping, zero CLS)
+  // Seamless parent-iframe auto-expansion manager (Zero runaway loops, zero clipping)
   let lastReportedHeight = 0;
   function notifyParentHeight() {
     try {
       const hero = document.querySelector('.hero-search');
       const main = document.querySelector('.main-container');
-      const results = document.getElementById('resultsWorkspace');
-      const body = document.body;
-      const docEl = document.documentElement;
-
-      const bodyScroll = body ? body.scrollHeight : 0;
-      const bodyOffset = body ? body.offsetHeight : 0;
-      const docScroll = docEl ? docEl.scrollHeight : 0;
       const heroH = hero ? (hero.offsetHeight || 0) : 0;
-      const mainScroll = main ? (main.scrollHeight || main.offsetHeight || 0) : 0;
-      const combined = heroH + mainScroll;
+      const mainH = main ? (main.offsetHeight || 0) : 0;
 
-      // Comprehensive height calculation: never artificially constrain to 535px when content is present
-      const contentHeight = Math.max(bodyScroll, bodyOffset, docScroll, combined, 535);
-      const h = Math.ceil(contentHeight) + 20;
+      // Calculate true content height from actual DOM child components only.
+      // NEVER use body.scrollHeight or documentElement.scrollHeight as they expand with the iframe viewport!
+      const contentHeight = Math.max(heroH + mainH + 24, 480);
+      const h = Math.ceil(contentHeight);
 
-      // Dispatch postMessage whenever height changes by >= 2px
-      if (Math.abs(h - lastReportedHeight) >= 2) {
+      // Dispatch postMessage only when height changes by >= 8px
+      if (Math.abs(h - lastReportedHeight) >= 8) {
         lastReportedHeight = h;
         if (window.parent && window.parent !== window) {
           window.parent.postMessage({ type: 'RESIZE_IFRAME', iframeId: 'testcaseGen', height: h }, '*');
