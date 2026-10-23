@@ -3682,7 +3682,7 @@ function initImageExtractorModule() {
     const statBrk = document.getElementById('ieStatBroken'); if (statBrk) statBrk.textContent = '0';
     const fltBrk = document.getElementById('ieFilterBrokenCount'); if (fltBrk) fltBrk.textContent = '0';
 
-    ['Webp', 'Png', 'Jpg', 'Svg', 'Avif', 'Other'].forEach(f => {
+    ['All', 'Logo', 'Video', 'Webp', 'Png', 'Jpg', 'Svg', 'Avif', 'Other'].forEach(f => {
       const el = document.getElementById(`ieCnt${f}`);
       if (el) el.textContent = '0';
     });
@@ -3772,6 +3772,7 @@ function initImageExtractorModule() {
     const statBrk = document.getElementById('ieStatBroken'); if (statBrk) statBrk.textContent = broken;
     const fltBrk = document.getElementById('ieFilterBrokenCount'); if (fltBrk) fltBrk.textContent = broken;
 
+    const cntAll = document.getElementById('ieCntAll'); if (cntAll) cntAll.textContent = ieImagesData.length;
     const cntL = document.getElementById('ieCntLogo'); if (cntL) cntL.textContent = logos;
     const cntV = document.getElementById('ieCntVideo'); if (cntV) cntV.textContent = videos;
     const cntW = document.getElementById('ieCntWebp'); if (cntW) cntW.textContent = webp;
@@ -3925,7 +3926,6 @@ function initImageExtractorModule() {
           </td>
           <td style="padding:8px 10px;">
             ${formatBadge}
-            <span style="font-size:11px; color:#64748b; margin-left:4px;">${sizeStr}</span>
           </td>
           <td style="padding:8px 10px;">${statusBadge}</td>
           <td style="padding:8px 10px;">${pagesHtml}</td>
@@ -4086,18 +4086,6 @@ function initImageExtractorModule() {
     });
   }
 
-  // Format pills click to filter
-  const formatCountsEl = document.getElementById('ieFormatCounts');
-  if (formatCountsEl) {
-    formatCountsEl.addEventListener('click', (e) => {
-      const pill = e.target.closest('.ie-format-pill');
-      if (pill) {
-        const fmt = pill.getAttribute('data-format');
-        const targetBtn = document.querySelector(`.ie-filter-btn[data-filter="${fmt}"]`) || document.querySelector('.ie-filter-btn[data-filter="all"]');
-        if (targetBtn) targetBtn.click();
-      }
-    });
-  }
 
   // Search input (Debounced for silky-smooth filtering)
   const searchInput = document.getElementById('ieSearchInput');
@@ -4115,18 +4103,26 @@ function initImageExtractorModule() {
   if (btnCsv) {
     btnCsv.addEventListener('click', () => {
       if (ieImagesData.length === 0) return;
-      let csv = 'data:text/csv;charset=utf-8,Image URL,Format,HTTP Status,File Size (Bytes),Referencing Pages\n';
-      ieImagesData.forEach(img => {
-        const pages = (img.pages || []).join(' | ');
-        csv += `"${img.url}","${img.format || 'unknown'}","${img.status || ''}","${img.size || ''}","${pages}"\n`;
+      const headers = ['Image URL', 'Media Format', 'HTTP Status', 'Status Detail', 'Referencing Pages'];
+      const rows = ieImagesData.map(img => {
+        const url = (img.url || '').replace(/"/g, '""');
+        const fmt = (img.isVideo ? 'VIDEO' : (img.isLogo ? 'LOGO' : (img.format || 'IMAGE'))).toUpperCase();
+        const status = img.status !== null && img.status !== undefined ? img.status : '';
+        const isBroken = (img.status !== null && (img.status < 200 || img.status >= 400)) || Boolean(img.error);
+        const detail = isBroken ? (img.error || `HTTP ${img.status}`) : 'Verified OK';
+        const pages = (img.pages || []).join(' ; ').replace(/"/g, '""');
+        return `"${url}","${fmt}","${status}","${detail}","${pages}"`;
       });
-      const encoded = encodeURI(csv);
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const downloadUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.setAttribute('href', encoded);
-      a.setAttribute('download', `image_audit_${new Date().toISOString().slice(0, 10)}.csv`);
+      a.setAttribute('href', downloadUrl);
+      a.setAttribute('download', `media_audit_${new Date().toISOString().slice(0, 10)}.csv`);
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      URL.revokeObjectURL(downloadUrl);
     });
   }
 
@@ -4135,13 +4131,27 @@ function initImageExtractorModule() {
   if (btnJson) {
     btnJson.addEventListener('click', () => {
       if (ieImagesData.length === 0) return;
-      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(ieImagesData, null, 2));
+      const cleanData = ieImagesData.map(img => {
+        const isBroken = (img.status !== null && (img.status < 200 || img.status >= 400)) || Boolean(img.error);
+        return {
+          url: img.url,
+          format: img.format || 'unknown',
+          isLogo: Boolean(img.isLogo),
+          isVideo: Boolean(img.isVideo),
+          status: img.status,
+          statusText: isBroken ? (img.error || `HTTP ${img.status}`) : 'OK',
+          pages: img.pages || []
+        };
+      });
+      const blob = new Blob([JSON.stringify(cleanData, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const downloadUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.setAttribute('href', dataStr);
-      a.setAttribute('download', `image_inventory_${new Date().toISOString().slice(0, 10)}.json`);
+      a.setAttribute('href', downloadUrl);
+      a.setAttribute('download', `media_inventory_${new Date().toISOString().slice(0, 10)}.json`);
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      URL.revokeObjectURL(downloadUrl);
     });
   }
 }

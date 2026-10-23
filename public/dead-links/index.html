@@ -1637,7 +1637,7 @@
     <div class="sec-panel-header" style="margin-bottom:16px;">
       <span>📊 Execution Metrics &amp; Discovery Stats</span>
     </div>
-    <div class="metric-cards-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 20px;">
+    <div class="metric-cards-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 0;">
       <div class="metric-card">
         <div class="metric-label">Pages Audited</div>
         <div class="metric-value" id="ieStatPages">0</div>
@@ -1659,21 +1659,6 @@
         <div class="metric-sub">HTTP 4xx / 5xx / Error</div>
       </div>
     </div>
-
-    <!-- Format pills -->
-    <div>
-      <div style="font-size:12px; font-weight:600; color:var(--color-text-secondary); margin-bottom:10px; text-transform:uppercase; letter-spacing:0.05em;">Media &amp; Asset Formats Discovered</div>
-      <div class="ie-format-pills" id="ieFormatCounts">
-        <div class="ie-format-pill" data-format="logo"><span>🏷️ Logos</span> <strong id="ieCntLogo">0</strong></div>
-        <div class="ie-format-pill" data-format="video"><span>🎬 Videos</span> <strong id="ieCntVideo">0</strong></div>
-        <div class="ie-format-pill" data-format="webp"><span>WebP</span> <strong id="ieCntWebp">0</strong></div>
-        <div class="ie-format-pill" data-format="png"><span>PNG</span> <strong id="ieCntPng">0</strong></div>
-        <div class="ie-format-pill" data-format="jpg"><span>JPG/JPEG</span> <strong id="ieCntJpg">0</strong></div>
-        <div class="ie-format-pill" data-format="svg"><span>SVG</span> <strong id="ieCntSvg">0</strong></div>
-        <div class="ie-format-pill" data-format="avif"><span>AVIF</span> <strong id="ieCntAvif">0</strong></div>
-        <div class="ie-format-pill" data-format="other"><span>Other Media</span> <strong id="ieCntOther">0</strong></div>
-      </div>
-    </div>
   </div>
 
   <!-- Asset Inventory Table -->
@@ -1691,15 +1676,15 @@
 
     <!-- Filter tabs -->
     <div class="ie-filter-tabs" id="ieFilterTabs" style="margin-bottom:14px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-      <button class="ie-filter-btn active" data-filter="all">All Media</button>
-      <button class="ie-filter-btn" data-filter="logo">🏷️ Logos</button>
-      <button class="ie-filter-btn" data-filter="video">🎬 Videos</button>
-      <button class="ie-filter-btn" data-filter="webp">WebP</button>
-      <button class="ie-filter-btn" data-filter="png">PNG</button>
-      <button class="ie-filter-btn" data-filter="jpg">JPG</button>
-      <button class="ie-filter-btn" data-filter="svg">SVG</button>
-      <button class="ie-filter-btn" data-filter="avif">AVIF</button>
-      <button class="ie-filter-btn" data-filter="other">Other</button>
+      <button class="ie-filter-btn active" data-filter="all">All Media (<span id="ieCntAll">0</span>)</button>
+      <button class="ie-filter-btn" data-filter="logo">🏷️ Logos (<span id="ieCntLogo">0</span>)</button>
+      <button class="ie-filter-btn" data-filter="video">🎬 Videos (<span id="ieCntVideo">0</span>)</button>
+      <button class="ie-filter-btn" data-filter="webp">WebP (<span id="ieCntWebp">0</span>)</button>
+      <button class="ie-filter-btn" data-filter="png">PNG (<span id="ieCntPng">0</span>)</button>
+      <button class="ie-filter-btn" data-filter="jpg">JPG (<span id="ieCntJpg">0</span>)</button>
+      <button class="ie-filter-btn" data-filter="svg">SVG (<span id="ieCntSvg">0</span>)</button>
+      <button class="ie-filter-btn" data-filter="avif">AVIF (<span id="ieCntAvif">0</span>)</button>
+      <button class="ie-filter-btn" data-filter="other">Other (<span id="ieCntOther">0</span>)</button>
       <button class="ie-filter-btn" data-filter="broken" style="color:#ef4444; font-weight:700;">⚠️ Broken Media (<span id="ieFilterBrokenCount">0</span>)</button>
     </div>
 

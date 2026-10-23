@@ -145,7 +145,7 @@ export async function onRequest(context) {
                 pages: [currentUrl],
                 format: fmt,
                 status: 200,
-                size: 15420,
+                size: null,
                 error: null,
                 isLogo: detectIsLogo(resolved),
                 isVideo: isVid,
