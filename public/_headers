@@ -4,7 +4,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
-# SEO Crawling & Sitemaps
+# SEO Crawling & Sitemaps (Fresh Delivery for Search Engines)
 /sitemap.xml
   Content-Type: application/xml; charset=utf-8
   X-Content-Type-Options: nosniff
@@ -21,17 +21,11 @@
   Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=3600, must-revalidate
 
-# Cache static assets
-/style.css
+# App Manifest & Agentic Specifications
+/manifest.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
-/script.js
-  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
-
-/analytics-tracker.js
-  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
-
-# Agentic Specifications
 /llms.txt
   Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=86400
@@ -44,7 +38,32 @@
   Content-Type: application/json; charset=utf-8
   Cache-Control: public, max-age=86400
 
-# High-Performance Cached Media
+# Core App Scripts & Styles (High-Performance Edge Caching with Stale-While-Revalidate)
+/style.css
+  Content-Type: text/css; charset=utf-8
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/script.js
+  Content-Type: application/javascript; charset=utf-8
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/analytics-tracker.js
+  Content-Type: application/javascript; charset=utf-8
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+# Sub-App Bundles & Assets
+/seo-meta-comparator/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/qa-testcase-generator/*.css
+  Content-Type: text/css; charset=utf-8
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/qa-testcase-generator/*.js
+  Content-Type: application/javascript; charset=utf-8
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+# High-Performance Cached Media & Static Binary Files
 /*.webp
   Cache-Control: public, max-age=31536000, immutable
 
@@ -52,4 +71,15 @@
   Cache-Control: public, max-age=31536000, immutable
 
 /*.svg
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.ico
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.pdf
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/*.woff2
+  Content-Type: font/woff2
+  Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=31536000, immutable

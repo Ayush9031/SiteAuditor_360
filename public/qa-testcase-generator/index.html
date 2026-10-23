@@ -122,6 +122,9 @@
     if (typeof window !== 'undefined' && window.self === window.top) {
       var sNav = document.getElementById('standaloneNav');
       if (sNav) sNav.style.display = 'flex';
+    } else {
+      document.documentElement.classList.add('in-iframe');
+      if (document.body) document.body.classList.add('in-iframe');
     }
   </script>
 

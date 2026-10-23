@@ -48,7 +48,7 @@
 }
 
 html {
-  overflow-y: hidden;
+  overflow-y: auto;
 }
 
 body {
@@ -57,11 +57,16 @@ body {
   font-family: var(--font-body);
   line-height: 1.6;
   min-height: auto;
-  overflow-y: hidden;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   position: relative;
   overflow-x: hidden;
+}
+
+/* Suppress inner scrollbars only when embedded within SiteAuditor 360 iframe */
+html.in-iframe, body.in-iframe {
+  overflow-y: hidden !important;
 }
 
 /* SiteAuditor 360 Hero Theme */

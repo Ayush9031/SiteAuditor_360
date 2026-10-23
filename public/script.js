@@ -2317,14 +2317,18 @@ function switchMainTab(tabName, updateUrl = true, event = null) {
       if (dataSrc && (!iframe.src || iframe.src.endsWith("about:blank") || iframe.src === "about:blank")) {
         iframe.src = dataSrc;
       }
+      if (iframe._pendingHeight) {
+        setIframeHeightStable(iframe, iframe._pendingHeight, currentTab === "testcaseGen" ? 535 : 520);
+      }
     }
     if (typeof syncThemeToIframes === "function") {
       syncThemeToIframes();
     }
     if (typeof syncAllIframesHeight === "function") {
       syncAllIframesHeight();
-      setTimeout(syncAllIframesHeight, 300);
-      setTimeout(syncAllIframesHeight, 800);
+      setTimeout(syncAllIframesHeight, 50);
+      setTimeout(syncAllIframesHeight, 200);
+      setTimeout(syncAllIframesHeight, 600);
     }
   }
 
@@ -4065,12 +4069,14 @@ function initImageExtractorModule() {
     });
   }
 
-  // Search input
+  // Search input (Debounced for silky-smooth filtering)
   const searchInput = document.getElementById('ieSearchInput');
   if (searchInput) {
+    let ieSearchDebounce = null;
     searchInput.addEventListener('input', (e) => {
       ieCurrentSearch = e.target.value.trim();
-      renderIeTable();
+      if (ieSearchDebounce) clearTimeout(ieSearchDebounce);
+      ieSearchDebounce = setTimeout(renderIeTable, 120);
     });
   }
 
@@ -4136,8 +4142,8 @@ function setIframeHeightStable(iframe, targetHeight, fallbackMin = 480) {
   if (!iframe) return;
   const desiredHeight = Math.max(Math.ceil(targetHeight), fallbackMin);
   const currentHeight = parseInt(iframe.style.height || iframe.offsetHeight || 0, 10);
-  // DEADZONE: Never trigger layout shift if difference is <= 3px
-  if (Math.abs(currentHeight - desiredHeight) > 3) {
+  // DEADZONE: Never trigger layout shift if difference is < 2px
+  if (Math.abs(currentHeight - desiredHeight) >= 2) {
     iframe.style.height = desiredHeight + 'px';
   }
 }
@@ -4189,16 +4195,16 @@ function syncAllIframesHeight() {
         } else if (id === 'testcaseGenIframe') {
           const hero = doc.querySelector('.hero-search');
           const main = doc.querySelector('.main-container');
-          if (hero && main && hero.offsetHeight > 50 && main.offsetHeight > 50) {
-            calculatedHeight = (hero.offsetHeight || 0) + (main.scrollHeight || main.offsetHeight || 0);
-          } else {
-            calculatedHeight = fallbackMin;
-          }
+          const bodyH = doc.body ? (doc.body.scrollHeight || doc.body.offsetHeight || 0) : 0;
+          const docH = doc.documentElement ? doc.documentElement.scrollHeight : 0;
+          const heroH = hero ? (hero.offsetHeight || 0) : 0;
+          const mainH = main ? (main.scrollHeight || main.offsetHeight || 0) : 0;
+          calculatedHeight = Math.max(bodyH, docH, heroH + mainH, fallbackMin);
         } else {
           calculatedHeight = (doc.body && doc.body.offsetHeight > 50) ? doc.body.scrollHeight : fallbackMin;
         }
 
-        const trueHeight = Math.max(Math.ceil(calculatedHeight) + 16, fallbackMin);
+        const trueHeight = Math.max(Math.ceil(calculatedHeight) + 20, fallbackMin);
         setIframeHeightStable(iframe, trueHeight, fallbackMin);
       }
     } catch (e) {
@@ -4217,24 +4223,42 @@ window.addEventListener('message', (event) => {
     if (targetId) {
       const iframe = document.getElementById(targetId);
       if (iframe && typeof event.data.height === 'number') {
-        if (iframe.offsetParent === null) return;
         const fallback = targetId === 'testcaseGenIframe' ? 535 : 520;
+        iframe._pendingHeight = event.data.height;
+        if (iframe.offsetParent === null) return;
         setIframeHeightStable(iframe, event.data.height, fallback);
       }
     }
   }
 });
 
-// Sync on window resize & orientation change
-window.addEventListener('resize', syncAllIframesHeight);
+// Sync on window resize & orientation change (Debounced with passive flag)
+let resizeDebounceTimer = null;
+window.addEventListener('resize', () => {
+  if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);
+  resizeDebounceTimer = setTimeout(syncAllIframesHeight, 100);
+}, { passive: true });
 
-// Attach onload event to iframes
+// Attach onload event and live height synchronization observers to iframes
 ['seoComparatorIframe', 'testcaseGenIframe'].forEach(id => {
   const iframe = document.getElementById(id);
   if (iframe) {
     iframe.addEventListener('load', () => {
       syncThemeToIframes();
       syncAllIframesHeight();
+      try {
+        const doc = iframe.contentDocument || iframe.contentWindow?.document;
+        if (doc && doc.body && window.ResizeObserver) {
+          const ro = new ResizeObserver(() => {
+            syncAllIframesHeight();
+          });
+          ro.observe(doc.body);
+          const main = doc.querySelector('.main-container');
+          if (main) ro.observe(main);
+          const results = doc.getElementById('resultsWorkspace');
+          if (results) ro.observe(results);
+        }
+      } catch (_) {}
     });
   }
 });

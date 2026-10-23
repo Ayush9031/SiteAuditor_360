@@ -90,6 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       resultsWorkspace.classList.add('hidden');
       errorAlert.classList.add('hidden');
+      scheduleHeightSync();
       alert('Cache cleared successfully! Workstation has been reset to perform fresh, un-cached analysis.');
     });
   }
@@ -135,6 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     errorMessage.textContent = 'Analysis stopped by user.';
     errorAlert.classList.remove('hidden');
+    scheduleHeightSync();
   }
   window.stopAnalysis = stopAnalysis;
   window.stopActiveAnalysis = stopAnalysis;
@@ -369,6 +371,7 @@ document.addEventListener('DOMContentLoaded', () => {
     errorAlert.classList.add('hidden');
     resultsWorkspace.classList.add('hidden');
     loadingState.classList.remove('hidden');
+    scheduleHeightSync();
 
     const btnStopUrl = document.getElementById('btnStopUrlAnalyze');
     const btnStopHtml = document.getElementById('btnStopHtmlAnalyze');
@@ -424,6 +427,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       currentReport = data.report;
       renderReport(currentReport);
+      scheduleHeightSync();
 
     } catch (err) {
       if (payload.rawHtml) {
@@ -431,6 +435,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const clientReport = generateClientSideReportFromHtml(payload.rawHtml, 'Direct HTML Source Code');
           currentReport = clientReport;
           renderReport(currentReport);
+          scheduleHeightSync();
           return;
         } catch (_) {}
       }
@@ -441,6 +446,7 @@ document.addEventListener('DOMContentLoaded', () => {
         errorMessage.textContent = err.message;
       }
       errorAlert.classList.remove('hidden');
+      scheduleHeightSync();
     } finally {
       analyzeAbortController = null;
       loadingState.classList.add('hidden');
@@ -448,6 +454,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (btnStopHtml) btnStopHtml.classList.add('hidden');
       if (btnUrl) { btnUrl.disabled = false; btnUrl.innerHTML = '<i class="fa-solid fa-bolt"></i> Analyze & Generate Test Cases'; }
       if (btnHtml) { btnHtml.disabled = false; btnHtml.innerHTML = '<i class="fa-solid fa-microchip"></i> Parse HTML & Generate Test Cases'; }
+      scheduleHeightSync();
     }
   }
 
@@ -531,6 +538,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     applyFilters();
     resultsWorkspace.classList.remove('hidden');
+    scheduleHeightSync();
   }
 
   // Filter Logic
@@ -559,6 +567,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     renderTableRows(filteredTestCases);
+    scheduleHeightSync();
   }
 
   // Render 12-Column Table Rows
@@ -986,47 +995,73 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/'/g, '&#039;');
   }
 
-  // Notify parent window to auto-expand iframe height smoothly without jitter/oscillation
+  // Seamless parent-iframe auto-expansion manager (Zero clipping, zero CLS)
   let lastReportedHeight = 0;
   function notifyParentHeight() {
     try {
       const hero = document.querySelector('.hero-search');
       const main = document.querySelector('.main-container');
-      let h = 0;
+      const results = document.getElementById('resultsWorkspace');
+      const body = document.body;
+      const docEl = document.documentElement;
 
-      // Keep default height while fonts are still loading to prevent layout shifts
-      const fontsLoading = document.fonts && document.fonts.status === 'loading';
-      if (!fontsLoading && hero && main && hero.offsetHeight > 50 && main.offsetHeight > 50) {
-        h = Math.max(Math.ceil((hero.offsetHeight || 0) + (main.scrollHeight || main.offsetHeight || 0) + 16), 535);
-      } else {
-        h = 535;
-      }
-      // Apply deadzone: only postMessage if height changed by more than 3px
-      if (Math.abs(h - lastReportedHeight) > 3) {
+      const bodyScroll = body ? body.scrollHeight : 0;
+      const bodyOffset = body ? body.offsetHeight : 0;
+      const docScroll = docEl ? docEl.scrollHeight : 0;
+      const heroH = hero ? (hero.offsetHeight || 0) : 0;
+      const mainScroll = main ? (main.scrollHeight || main.offsetHeight || 0) : 0;
+      const combined = heroH + mainScroll;
+
+      // Comprehensive height calculation: never artificially constrain to 535px when content is present
+      const contentHeight = Math.max(bodyScroll, bodyOffset, docScroll, combined, 535);
+      const h = Math.ceil(contentHeight) + 20;
+
+      // Dispatch postMessage whenever height changes by >= 2px
+      if (Math.abs(h - lastReportedHeight) >= 2) {
         lastReportedHeight = h;
-        window.parent.postMessage({ type: 'RESIZE_IFRAME', iframeId: 'testcaseGen', height: h }, '*');
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'RESIZE_IFRAME', iframeId: 'testcaseGen', height: h }, '*');
+        }
       }
     } catch (e) {}
   }
 
-  // Initial notification and on window resize
-  notifyParentHeight();
-  window.addEventListener('resize', notifyParentHeight);
-
-  // Sync once fonts have finished loading
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => {
-      notifyParentHeight();
-    });
+  // Schedule multiple height notifications across render frames to guarantee instant auto-expansion on 1st click
+  function scheduleHeightSync() {
+    notifyParentHeight();
+    if (typeof window !== 'undefined' && window.requestAnimationFrame) {
+      window.requestAnimationFrame(notifyParentHeight);
+    }
+    setTimeout(notifyParentHeight, 50);
+    setTimeout(notifyParentHeight, 150);
+    setTimeout(notifyParentHeight, 350);
+    setTimeout(notifyParentHeight, 750);
+    setTimeout(notifyParentHeight, 1500);
   }
 
-  // ResizeObserver fires only when content dimensions actually change
+  // Initial notification and on window resize
+  scheduleHeightSync();
+  window.addEventListener('resize', scheduleHeightSync);
+
+  // Sync on webfont loading events and dynamic glyph renders
+  if (document.fonts) {
+    if (document.fonts.ready) {
+      document.fonts.ready.then(scheduleHeightSync);
+    }
+    try {
+      document.fonts.addEventListener('loadingdone', scheduleHeightSync);
+    } catch (_) {}
+  }
+
+  // ResizeObserver fires whenever content dimensions change
   if (window.ResizeObserver) {
     const main = document.querySelector('.main-container');
+    const results = document.getElementById('resultsWorkspace');
     const ro = new ResizeObserver(() => {
       notifyParentHeight();
     });
     if (main) ro.observe(main);
-    ro.observe(document.body);
+    if (results) ro.observe(results);
+    if (document.body) ro.observe(document.body);
   }
 });

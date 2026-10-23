@@ -212,12 +212,15 @@
   }
   </script>
 
-  <!-- Resource Preconnects for High-Speed Mobile Loading -->
+  <!-- Resource Preconnects & DNS Prefetches for High-Speed Loading -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="dns-prefetch" href="https://fonts.googleapis.com">
+  <link rel="dns-prefetch" href="https://fonts.gstatic.com">
+  <link rel="dns-prefetch" href="https://www.googletagmanager.com">
 
-  <!-- Preload Critical Logo Asset -->
-  <link rel="preload" as="image" href="/logo-36.webp" type="image/webp">
+  <!-- Preload Critical Logo Asset with High Fetch Priority -->
+  <link rel="preload" as="image" href="/logo-36.webp" type="image/webp" fetchpriority="high">
 
   <!-- Asynchronous Google Fonts with font-display: swap -->
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap">
