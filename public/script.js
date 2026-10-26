@@ -4223,14 +4223,18 @@ function syncAllIframesHeight() {
 
         let calculatedHeight = 0;
         if (id === 'seoComparatorIframe') {
-          const root = doc.getElementById('root');
-          const app = doc.querySelector('.app-container');
-          if (app && app.offsetHeight > 50) {
-            calculatedHeight = app.scrollHeight || app.offsetHeight;
-          } else if (root && root.offsetHeight > 50) {
-            calculatedHeight = root.scrollHeight || root.offsetHeight;
+          const hero = doc.querySelector('.hero-search');
+          const tabs = doc.querySelector('.tabs-navigation');
+          const main = doc.querySelector('.animated-entry') || doc.querySelector('main');
+          if (hero && tabs && main) {
+            calculatedHeight = 10 + (hero.offsetHeight || 0) + (tabs.offsetHeight || 0) + (main.offsetHeight || 0) + 60;
           } else {
-            calculatedHeight = fallbackMin;
+            const app = doc.querySelector('.app-container');
+            if (app && app.offsetHeight > 50) {
+              calculatedHeight = app.offsetHeight + 10;
+            } else {
+              calculatedHeight = fallbackMin;
+            }
           }
         } else if (id === 'testcaseGenIframe') {
           const hero = doc.querySelector('.hero-search');

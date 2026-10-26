@@ -109,12 +109,6 @@
       <span class="pulse-status-badge">
         <span class="pulse-dot"></span> Section Engine v3.0 Active
       </span>
-      <button class="btn btn-glass-secondary" id="btnClearCache" title="Clear Cache &amp; Reset Workspace">
-        <i class="fa-solid fa-arrows-rotate"></i> Clear Cache
-      </button>
-      <button class="btn btn-demo-sparkle" id="btnSampleUrl">
-        <i class="fa-solid fa-wand-magic-sparkles"></i> Try Live Demo
-      </button>
     </div>
   </header>
 
@@ -137,12 +131,13 @@
           <form id="urlForm" class="input-form">
             <div class="input-glow-wrapper">
               <i class="fa-solid fa-link input-icon"></i>
-              <input type="url" id="inputUrl" required autocomplete="off">
+              <input type="url" id="inputUrl" placeholder="Enter target website URL (e.g. https://example.com/)" required autocomplete="off">
               <button type="submit" class="btn btn-primary-gradient" id="btnAnalyzeUrl">
                 <i class="fa-solid fa-bolt"></i> Analyze & Generate Test Cases
               </button>
-              <button type="button" class="btn btn-stop-danger hidden" id="btnStopUrlAnalyze" onclick="stopAnalysis()">
-                <i class="fa-solid fa-square"></i> Stop
+              <button type="button" class="btn-stop" id="btnStopUrlAnalyze" onclick="stopAnalysis()">
+                <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+                <span>Stop / Reset</span>
               </button>
             </div>
           </form>
@@ -152,14 +147,15 @@
         <div class="tab-content" id="tab-html">
           <form id="htmlForm" class="input-form">
             <div class="textarea-glow-wrapper">
-              <textarea id="inputHtml" rows="6"></textarea>
+              <textarea id="inputHtml" rows="6" placeholder="Paste full HTML document source code here..."></textarea>
             </div>
-            <div class="form-action-right" style="display:flex; gap:10px; justify-content:flex-end;">
+            <div class="form-action-right" style="display:flex; gap:10px; justify-content:flex-end; align-items:center; margin-top:14px;">
               <button type="submit" class="btn btn-primary-gradient" id="btnAnalyzeHtml">
                 <i class="fa-solid fa-microchip"></i> Parse HTML & Generate Test Cases
               </button>
-              <button type="button" class="btn btn-stop-danger hidden" id="btnStopHtmlAnalyze" onclick="stopAnalysis()">
-                <i class="fa-solid fa-square"></i> Stop
+              <button type="button" class="btn-stop" id="btnStopHtmlAnalyze" onclick="stopAnalysis()">
+                <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+                <span>Stop / Reset</span>
               </button>
             </div>
           </form>
@@ -178,8 +174,9 @@
         <div class="step active"><i class="fa-solid fa-check-double"></i> Formulating "should be" Test Cases</div>
       </div>
       <div style="margin-top: 16px;">
-        <button type="button" class="btn btn-stop-danger" id="btnStopLoading" onclick="stopAnalysis()">
-          <i class="fa-solid fa-square"></i> Stop Analysis
+        <button type="button" class="btn-stop" id="btnStopLoading" onclick="stopAnalysis()">
+          <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
+          <span>Stop / Reset</span>
         </button>
       </div>
     </div>

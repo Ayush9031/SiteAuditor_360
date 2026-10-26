@@ -22,7 +22,9 @@
 /qa-testcase-generator /qa-testcase-generator/index.html 200
 /qa-testcase-generator/ /qa-testcase-generator/index.html 200
 /qa-testcase-generator/frame.html /qa-testcase-generator/frame.html 200
-
-# Sub-apps
+/seo-meta-comparator /seo-meta-comparator/index.html 200
+/seo-meta-comparator/ /seo-meta-comparator/index.html 200
+/seo-meta-comparator/frame.html /seo-meta-comparator/frame.html 200
+/seo-meta-comparator/assets/* /seo-meta-comparator/assets/:splat 200
 /seo-meta-comparator/* /seo-meta-comparator/index.html 200
 

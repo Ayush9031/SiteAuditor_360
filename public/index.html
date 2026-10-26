@@ -1752,39 +1752,13 @@
 <!-- TAB 11: SEO METADATA FETCHER & COMPARATOR                         -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section class="container multi-tool-view hidden" id="seoComparatorView" style="max-width: min(98vw, 1780px); width: 100%; padding: 0 16px 16px; margin: 0 auto;">
-  <div class="tool-iframe-toolbar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding:10px 16px; background:var(--color-surface); border:1px solid var(--color-border); border-radius:12px;">
-    <div style="display:flex; align-items:center; gap:8px;">
-      <span style="font-size:16px;">🔍</span>
-      <strong style="font-size:14px; color:var(--color-text);">SEO Meta Inspector &amp; Staging Comparator</strong>
-      <span class="status-badge" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; font-size:11px;">Active</span>
-    </div>
-    <div style="display:flex; gap:8px;">
-      <button type="button" id="seoComparatorStopBtn" class="btn-stop" onclick="stopSeoComparator()">
-        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
-        <span>Stop / Reset</span>
-      </button>
-    </div>
-  </div>
-  <iframe id="seoComparatorIframe" data-src="/seo-meta-comparator/" src="about:blank" loading="lazy" style="width: 100%; min-height: 520px; height: 520px; border: none; display: block; background: transparent; overflow: hidden;" title="SEO Metadata Fetcher and Comparator"></iframe>
+  <iframe id="seoComparatorIframe" data-src="/seo-meta-comparator/frame.html" src="about:blank" loading="lazy" style="width: 100%; min-height: 520px; height: 520px; border: none; display: block; background: transparent; overflow: hidden;" title="SEO Metadata Fetcher and Comparator"></iframe>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <!-- TAB 12: AUTOMATED WEB TESTCASE GENERATOR (PRO STUDIO)            -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section class="container multi-tool-view hidden" id="testcaseGenView" style="max-width: min(98vw, 1780px); width: 100%; padding: 0 16px 16px; margin: 0 auto;">
-  <div class="tool-iframe-toolbar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding:10px 16px; background:var(--color-surface); border:1px solid var(--color-border); border-radius:12px;">
-    <div style="display:flex; align-items:center; gap:8px;">
-      <span style="font-size:16px;">🧪</span>
-      <strong style="font-size:14px; color:var(--color-text);">Automated Web Testcase Generator</strong>
-      <span class="status-badge" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; font-size:11px;">Active</span>
-    </div>
-    <div style="display:flex; gap:8px;">
-      <button type="button" id="testcaseGenStopBtn" class="btn-stop" onclick="stopTestcaseGenerator()">
-        <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
-        <span>Stop / Reset</span>
-      </button>
-    </div>
-  </div>
   <iframe id="testcaseGenIframe" data-src="/qa-testcase-generator/frame.html" src="about:blank" loading="lazy" style="width: 100%; min-height: 480px; height: 480px; border: none; display: block; background: transparent; overflow: hidden;" title="Automated Web Testcase Generator"></iframe>
 </section>
 

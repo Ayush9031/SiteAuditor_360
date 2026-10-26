@@ -123,7 +123,8 @@ const toolRoutes = [
   'security-headers',
   'seo-audit',
   'image-extractor',
-  'qa-testcase-generator'
+  'qa-testcase-generator',
+  'seo-meta-comparator'
 ];
 toolRoutes.forEach(route => {
   app.get(`/${route}`, (req, res) => res.sendFile(path.join(__dirname, `public/${route}/index.html`)));

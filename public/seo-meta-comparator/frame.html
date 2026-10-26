@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-RJS738Q9N9"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-RJS738Q9N9');
+    </script>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SEO Meta Inspector &amp; Staging Comparator — SiteAuditor 360</title>
+    <meta name="robots" content="noindex, nofollow" />
+
+    <!-- Standalone Direct Access Safety Guard -->
+    <script>
+      if (typeof window !== 'undefined' && window.self === window.top) {
+        window.location.replace('/seo-meta-comparator/');
+      }
+    </script>
+
+    <!-- PostMessage Height Clamp to Prevent Runaway Loops -->
+    <script>
+      (function() {
+        if (typeof window === 'undefined' || window.self === window.top) return;
+        const origPost = window.parent && window.parent.postMessage ? window.parent.postMessage.bind(window.parent) : null;
+        if (!origPost) return;
+        let lastHeight = 0;
+        window.parent.postMessage = function(data, targetOrigin) {
+          if (data && data.type === 'RESIZE_IFRAME' && data.iframeId === 'seoComparator') {
+            const app = document.querySelector('.app-container');
+            const hero = document.querySelector('.hero-search');
+            const tabs = document.querySelector('.tabs-navigation');
+            const main = document.querySelector('.animated-entry') || document.querySelector('main');
+            let measuredH = 0;
+            if (hero && tabs && main) {
+              measuredH = 10 + (hero.offsetHeight || 0) + (tabs.offsetHeight || 0) + (main.offsetHeight || 0) + 60;
+            } else if (app && app.offsetHeight > 50) {
+              measuredH = app.offsetHeight + 10;
+            } else {
+              measuredH = 520;
+            }
+            const finalH = Math.max(Math.ceil(measuredH), 520);
+            if (Math.abs(finalH - lastHeight) >= 10) {
+              lastHeight = finalH;
+              return origPost({
+                type: 'RESIZE_IFRAME',
+                iframeId: 'seoComparator',
+                height: finalH
+              }, targetOrigin || '*');
+            }
+            return;
+          }
+          return origPost(data, targetOrigin || '*');
+        };
+      })();
+    </script>
+
+    <!-- Premium Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script type="module" crossorigin src="/seo-meta-comparator/assets/index-C-VwhnHp.js"></script>
+    <link rel="stylesheet" crossorigin href="/seo-meta-comparator/assets/index-C69VmAC4.css">
+
+    <!-- Theme Initialization Script (Zero-FOUC Dark Mode Synchronizer) -->
+    <script>
+      (function() {
+        try {
+          var theme = 'light';
+          if (window.parent && window.parent.document && window.parent.document.documentElement) {
+            theme = window.parent.document.documentElement.getAttribute('data-theme') || theme;
+          }
+          if (!theme || theme === 'light') {
+            var saved = localStorage.getItem('siteauditor_theme');
+            if (saved) {
+              theme = saved;
+            } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+              theme = 'dark';
+            }
+          }
+          document.documentElement.setAttribute('data-theme', theme || 'light');
+        } catch(e) {}
+      })();
+      window.addEventListener('message', function(e) {
+        if (e.data && e.data.type === 'SET_THEME' && e.data.theme) {
+          document.documentElement.setAttribute('data-theme', e.data.theme);
+        }
+      });
+    </script>
+    <style>
+      [data-theme="dark"] .hero-title {
+        color: #ffffff !important;
+      }
+      [data-theme="dark"] .text-gradient {
+        background: linear-gradient(90deg, #60a5fa, #c084fc) !important;
+        -webkit-background-clip: text !important;
+        -webkit-text-fill-color: transparent !important;
+      }
+      [data-theme="dark"] .hero-subtitle {
+        color: #94a3b8 !important;
+      }
+      [data-theme="dark"] .hero-badge {
+        background: rgba(59, 130, 246, 0.12) !important;
+        border-color: rgba(59, 130, 246, 0.3) !important;
+        color: #93c5fd !important;
+      }
+      [data-theme="dark"] .tabs-navigation {
+        background: #111827 !important;
+        border-color: #1f2a3e !important;
+      }
+      [data-theme="dark"] .tab-btn {
+        color: #94a3b8 !important;
+      }
+      [data-theme="dark"] .tab-btn:hover {
+        color: #ffffff !important;
+        background: rgba(255, 255, 255, 0.08) !important;
+      }
+      [data-theme="dark"] .tab-btn.active {
+        color: #ffffff !important;
+        background: #2563eb !important;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .hero-title {
+          color: #ffffff !important;
+        }
+        :root:not([data-theme="light"]) .text-gradient {
+          background: linear-gradient(90deg, #60a5fa, #c084fc) !important;
+          -webkit-background-clip: text !important;
+          -webkit-text-fill-color: transparent !important;
+        }
+        :root:not([data-theme="light"]) .hero-subtitle {
+          color: #94a3b8 !important;
+        }
+        :root:not([data-theme="light"]) .hero-badge {
+          background: rgba(59, 130, 246, 0.12) !important;
+          border-color: rgba(59, 130, 246, 0.3) !important;
+          color: #93c5fd !important;
+        }
+        :root:not([data-theme="light"]) .tabs-navigation {
+          background: #111827 !important;
+          border-color: #1f2a3e !important;
+        }
+        :root:not([data-theme="light"]) .tab-btn {
+          color: #94a3b8 !important;
+        }
+        :root:not([data-theme="light"]) .tab-btn.active {
+          color: #ffffff !important;
+          background: #2563eb !important;
+        }
+      }
+
+      /* Native Stop / Reset Button */
+      .btn-stop,
+      button.btn-stop {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 8px !important;
+        background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+        color: #ffffff !important;
+        border: 1px solid #b91c1c !important;
+        border-radius: 8px !important;
+        padding: 0 18px !important;
+        height: 42px !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        font-family: inherit !important;
+        cursor: pointer !important;
+        box-shadow: 0 4px 14px rgba(220, 38, 38, 0.28) !important;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        white-space: nowrap !important;
+        user-select: none !important;
+        box-sizing: border-box !important;
+        flex-shrink: 0 !important;
+        line-height: 1 !important;
+      }
+      .btn-stop:hover {
+        background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
+        transform: translateY(-1px) !important;
+        box-shadow: 0 6px 18px rgba(220, 38, 38, 0.42) !important;
+      }
+      .btn-stop:active {
+        transform: translateY(1px) !important;
+      }
+      .btn-stop svg {
+        flex-shrink: 0 !important;
+        fill: currentColor !important;
+        width: 14px !important;
+        height: 14px !important;
+        display: inline-block !important;
+        vertical-align: middle !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      (function() {
+        const activeControllers = new Set();
+        const origFetch = window.fetch;
+        window.fetch = function(...args) {
+          const controller = new AbortController();
+          activeControllers.add(controller);
+          let [resource, config = {}] = args;
+          if (!config.signal) {
+            config = { ...config, signal: controller.signal };
+          }
+          return origFetch(resource, config).finally(() => {
+            activeControllers.delete(controller);
+          });
+        };
+        window.stopActiveComparison = function() {
+          activeControllers.forEach(c => {
+            try { c.abort(); } catch (_) {}
+          });
+          activeControllers.clear();
+          console.log('[SEO Comparator] Active comparison aborted.');
+        };
+
+        // Proper Stop / Reset Button Insertion & State Handler
+        function ensureStopResetButton() {
+          const submitButtons = document.querySelectorAll('#root button[type="submit"]');
+          submitButtons.forEach(btn => {
+            const parent = btn.parentElement;
+            if (!parent) return;
+            if (parent.querySelector('.btn-stop')) return;
+
+            const stopBtn = document.createElement('button');
+            stopBtn.type = 'button';
+            stopBtn.className = 'btn-stop';
+            stopBtn.title = 'Stop active comparison or reset workstation';
+            stopBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg><span>Stop / Reset</span>';
+            stopBtn.onclick = function(e) {
+              e.preventDefault();
+              if (typeof window.stopActiveComparison === 'function') {
+                window.stopActiveComparison();
+              }
+              window.location.reload();
+            };
+
+            if (parent.tagName === 'FORM') {
+              const row = document.createElement('div');
+              row.className = 'form-action-row';
+              row.style.display = 'flex';
+              row.style.gap = '10px';
+              row.style.alignItems = 'center';
+              row.style.marginTop = '14px';
+              row.style.flexWrap = 'wrap';
+              parent.insertBefore(row, btn);
+              row.appendChild(btn);
+              row.appendChild(stopBtn);
+            } else {
+              btn.insertAdjacentElement('afterend', stopBtn);
+            }
+          });
+        }
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', ensureStopResetButton);
+        } else {
+          ensureStopResetButton();
+        }
+
+        const observer = new MutationObserver(ensureStopResetButton);
+        observer.observe(document.body || document.documentElement, {
+          childList: true,
+          subtree: true
+        });
+      })();
+    </script>
+    <script src="/analytics-tracker.js" defer></script>
+  </body>
+</html>

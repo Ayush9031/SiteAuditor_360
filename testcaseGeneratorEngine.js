@@ -152,7 +152,51 @@ function analyzeHtmlAndGenerateTestCases(html, sourceUrl = '') {
     $header.find('h1, h2, h3, h4, h5, h6').each((_, el) => processedHeadings.add(el));
   }
 
-  // 2. Sections via H1 and H2 tags
+  // 2. Dedicated Forms Detection (High-Priority Form Discovery)
+  const processedForms = new Set();
+  $('form, [role="form"], .wpcf7-form, .contact-form, [class*="form-container"]').each((idx, formEl) => {
+    if (processedForms.has(formEl)) return;
+    processedForms.add(formEl);
+
+    const $form = $(formEl);
+    const formHeading = $form.find('h1, h2, h3, h4, legend, .form-title, .title').first();
+    let formName = cleanText(formHeading.text());
+    
+    if (!formName) {
+      const prevHeading = $form.prevAll('h1, h2, h3, h4').first();
+      if (prevHeading.length > 0 && cleanText(prevHeading.text())) {
+        formName = cleanText(prevHeading.text()) + ' Form';
+      }
+    }
+    if (!formName) {
+      const parentHeading = $form.closest('section, div[class*="section"], div[class*="container"]').find('h1, h2, h3, h4').first();
+      if (parentHeading.length > 0 && cleanText(parentHeading.text())) {
+        formName = cleanText(parentHeading.text()) + ' Form';
+      }
+    }
+    if (!formName) {
+      const formIdOrClass = ($form.attr('id') || $form.attr('class') || '').toLowerCase();
+      const role = ($form.attr('role') || '').toLowerCase();
+      const action = ($form.attr('action') || '').toLowerCase();
+      const hasSearchInput = $form.find('input[type="search"], input[name*="search" i], input[placeholder*="search" i]').length > 0;
+      const hasEmailInput = $form.find('input[type="email"], input[name*="email" i]').length > 0;
+      const hasMessageInput = $form.find('textarea, input[name*="message" i]').length > 0;
+      const hasSubscribe = $form.find('input[name*="subscri" i], button:contains("Subscribe"), input[value*="Subscribe" i]').length > 0;
+      const hasLogin = $form.find('input[type="password"]').length > 0 && (formIdOrClass.includes('login') || $form.find('button:contains("Login"), button:contains("Sign In")').length > 0);
+
+      if (formIdOrClass.includes('search') || role === 'search' || action.includes('search') || hasSearchInput) formName = 'Search Bar Form';
+      else if (formIdOrClass.includes('contact') || (hasEmailInput && hasMessageInput)) formName = 'Contact Us Form';
+      else if (formIdOrClass.includes('news') || formIdOrClass.includes('subscri') || hasSubscribe) formName = 'Newsletter Subscription Form';
+      else if (hasLogin || formIdOrClass.includes('login') || formIdOrClass.includes('signin')) formName = 'User Login Form';
+      else if (formIdOrClass.includes('register') || formIdOrClass.includes('signup')) formName = 'User Registration Form';
+      else formName = `Interactive Form #${idx + 1}`;
+    }
+
+    if (formHeading.length > 0) processedHeadings.add(formHeading[0]);
+    sections.push(createSection(formName, 'Interactive Form', $form, $form.attr('id')));
+  });
+
+  // 3. Sections via H1 and H2 tags
   $('h1, h2').each((_, headingEl) => {
     if (processedHeadings.has(headingEl)) return;
 
@@ -160,30 +204,21 @@ function analyzeHtmlAndGenerateTestCases(html, sourceUrl = '') {
     const headingText = cleanText($heading.text());
     if (!headingText) return;
 
-    let $container = $heading.closest('section, article, form, .section, .container, .row, blockquote, main');
+    let $container = $heading.closest('section, article, .section, .container, .row, blockquote, main');
     if ($container.length === 0 || $container.is('body') || $container.is('html')) {
       $container = $heading.parent();
     }
 
     $container.find('h1, h2, h3, h4, h5, h6').each((_, el) => processedHeadings.add(el));
 
-    const type = $heading.is('h1') ? 'Primary Hero / Main Title' : 'Section Content';
-    sections.push(createSection(headingText, type, $container, $heading.attr('id')));
-  });
-
-  // 3. Fallback Forms
-  $('form').each((idx, formEl) => {
-    const $form = $(formEl);
-    const formHeading = $form.find('h1, h2, h3, legend, .form-title').first();
-    const formName = cleanText(formHeading.text()) || `Form Section #${idx + 1}`;
-
-    const alreadyCaptured = sections.some(s => s.name === formName || (formHeading.length > 0 && processedHeadings.has(formHeading[0])));
-    if (!alreadyCaptured) {
-      sections.push(createSection(formName, 'Interactive Form', $form));
+    const isFormAlready = $container.is('form') || processedForms.has($container[0]);
+    if (!isFormAlready) {
+      const type = $heading.is('h1') ? 'Primary Hero / Main Title' : 'Section Content';
+      sections.push(createSection(headingText, type, $container, $heading.attr('id')));
     }
   });
 
-  // 4. Fallback Footer
+  // 4. Footer Section
   const $footer = $('footer, .footer').first();
   if ($footer.length > 0) {
     const footerHeading = $footer.find('h1, h2, h3, h4').first();
@@ -307,6 +342,385 @@ function analyzeImageAndGenerateTestCases(fileName = 'UI_Screenshot.png') {
     sections,
     testCases
   };
+}
+
+// Comprehensive Form QA Test Suite Generator (All Types of Form Scenarios)
+function generateFormTestSuite(section, tsId, tsDesc, defaultDate, nextTcId) {
+  const formName = section.name;
+  const inputs = section.inputs || [];
+  const buttons = section.buttons || [];
+  const testCases = [];
+
+  const submitBtnText = buttons[0]?.text || 'Submit';
+  const hasEmail = inputs.some(i => i.type === 'email' || /email/i.test(i.name) || /email/i.test(i.placeholder));
+  const hasPhone = inputs.some(i => i.type === 'tel' || /phone|mobile|tel/i.test(i.name) || /phone|mobile/i.test(i.placeholder));
+  const hasPassword = inputs.some(i => i.type === 'password' || /pass/i.test(i.name));
+  const hasCheckbox = inputs.some(i => i.type === 'checkbox' || /terms|agree|consent/i.test(i.name));
+  const hasFile = inputs.some(i => i.type === 'file' || /upload|attachment|document/i.test(i.name));
+  const requiredInputs = inputs.filter(i => i.required);
+  const requiredNames = (requiredInputs.length > 0 ? requiredInputs : inputs)
+    .map(i => i.name || i.placeholder || i.type)
+    .filter(Boolean);
+
+  const fieldListStr = requiredNames.length > 0 ? requiredNames.slice(0, 5).join(', ') : 'all required fields';
+  const sampleValidData = inputs.map(i => {
+    const n = (i.name || i.placeholder || i.type).toLowerCase();
+    if (n.includes('name')) return `${i.name || 'Name'}: "John Doe"`;
+    if (n.includes('email')) return `${i.name || 'Email'}: "john.doe@example.com"`;
+    if (n.includes('phone') || n.includes('tel')) return `${i.name || 'Phone'}: "+1-800-555-0199"`;
+    if (n.includes('pass')) return `${i.name || 'Password'}: "Secure#Pass2026!"`;
+    if (n.includes('message') || i.type === 'textarea') return `${i.name || 'Message'}: "Test inquiry regarding services."`;
+    if (n.includes('search')) return `${i.name || 'Search'}: "Quality Assurance"`;
+    return `${i.name || 'Field'}: "Valid Input"`;
+  }).slice(0, 4).join(', ') || 'Valid standard inputs';
+
+  // 1. POSITIVE HAPPY PATH: VALID SUBMISSION
+  testCases.push({
+    testScenarioId: tsId,
+    testScenarioDescription: tsDesc,
+    testCaseId: nextTcId(),
+    testCaseDescription: `Verify successful form submission with all valid mandatory and optional fields in '${formName}'`,
+    testStep: `1. Navigate to '${formName}'.\n2. Enter valid test data for mandatory fields (${fieldListStr}).\n3. Fill in optional fields with valid sample values.\n4. Click the '${submitBtnText}' button.\n5. Verify form submits cleanly and user receives immediate confirmation.`,
+    testData: `Valid Payload: { ${sampleValidData} }`,
+    expectedResult: `Form submission should be succeeding, displaying a clear user success feedback message without crashing or hanging.`,
+    actualResult: 'Pending Execution / Untested',
+    executedDateStage: defaultDate,
+    statusStage: 'Untested',
+    executedDateProd: '',
+    statusProd: 'Untested',
+    sectionId: section.id,
+    sectionName: formName,
+    type: 'Positive',
+    severity: 'Critical',
+    priority: 'P0'
+  });
+
+  // 2. NEGATIVE: EMPTY MANDATORY FIELDS VALIDATION
+  testCases.push({
+    testScenarioId: tsId,
+    testScenarioDescription: tsDesc,
+    testCaseId: nextTcId(),
+    testCaseDescription: `Verify inline validation error prompts when submitting empty mandatory fields in '${formName}'`,
+    testStep: `1. Locate '${formName}' on the page.\n2. Leave all required input fields completely blank.\n3. Click the '${submitBtnText}' button.\n4. Verify form submission is blocked and required fields highlight in red with inline error notices.`,
+    testData: `Submission Payload: Empty String for mandatory inputs`,
+    expectedResult: `Form validation error message should be displayed highlighting required fields in red with focus shifting to the first invalid field.`,
+    actualResult: 'Pending Execution / Untested',
+    executedDateStage: defaultDate,
+    statusStage: 'Untested',
+    executedDateProd: '',
+    statusProd: 'Untested',
+    sectionId: section.id,
+    sectionName: formName,
+    type: 'Negative',
+    severity: 'Critical',
+    priority: 'P0'
+  });
+
+  // 3. NEGATIVE: MALFORMED EMAIL SYNTAX VALIDATION
+  if (hasEmail || inputs.length > 2) {
+    testCases.push({
+      testScenarioId: tsId,
+      testScenarioDescription: tsDesc,
+      testCaseId: nextTcId(),
+      testCaseDescription: `Verify email input field rejects malformed syntax and invalid domain formats in '${formName}'`,
+      testStep: `1. Enter invalid email strings ('user@', 'plainaddress', '@domain.com', 'user@domain..com') into email field.\n2. Fill remaining required fields with valid values.\n3. Click '${submitBtnText}'.\n4. Verify submission is blocked with an invalid email syntax prompt.`,
+      testData: `Invalid Email Formats: "plainaddress", "user@", "user@domain..com"`,
+      expectedResult: `Form input field should be rejecting invalid email formats and enforcing standard RFC email syntax.`,
+      actualResult: 'Pending Execution / Untested',
+      executedDateStage: defaultDate,
+      statusStage: 'Untested',
+      executedDateProd: '',
+      statusProd: 'Untested',
+      sectionId: section.id,
+      sectionName: formName,
+      type: 'Negative',
+      severity: 'Major',
+      priority: 'P1'
+    });
+  }
+
+  // 4. NEGATIVE: PHONE / NUMERIC FORMAT VALIDATION
+  if (hasPhone || inputs.some(i => i.type === 'number' || i.type === 'tel')) {
+    testCases.push({
+      testScenarioId: tsId,
+      testScenarioDescription: tsDesc,
+      testCaseId: nextTcId(),
+      testCaseDescription: `Verify telephone and numeric input fields reject alphabetic characters and invalid symbols in '${formName}'`,
+      testStep: `1. Locate phone / numeric input fields in '${formName}'.\n2. Enter letters, invalid symbols, or emojis ('Phone-ABC', 'NaN-1234', '!!!@@@') into the field.\n3. Attempt to submit form or inspect input filtering.\n4. Verify field rejects or strips non-numeric characters.`,
+      testData: `Invalid Characters: "Phone-ABC-XYZ", "NaN-9999", "abc!@#"`,
+      expectedResult: `Telephone and numeric input fields should be restricting input to valid digits and standard phone formatting characters.`,
+      actualResult: 'Pending Execution / Untested',
+      executedDateStage: defaultDate,
+      statusStage: 'Untested',
+      executedDateProd: '',
+      statusProd: 'Untested',
+      sectionId: section.id,
+      sectionName: formName,
+      type: 'Negative',
+      severity: 'Major',
+      priority: 'P1'
+    });
+  }
+
+  // 5. NEGATIVE: BOUNDARY VALUE ANALYSIS (BVA) & MAX LENGTH LIMITS
+  testCases.push({
+    testScenarioId: tsId,
+    testScenarioDescription: tsDesc,
+    testCaseId: nextTcId(),
+    testCaseDescription: `Verify input boundary value limits, minimum length, and maximum character length constraints in '${formName}'`,
+    testStep: `1. Enter strings below minimum required length in fields requiring minlength.\n2. Enter strings exceeding maximum boundary limits (>255 or >1000 characters) into text fields / textarea.\n3. Click '${submitBtnText}'.\n4. Verify UI prevents text overflow and displays character boundary warnings.`,
+    testData: `Boundary Payload: Min < 2 chars, Max > 1000 characters (buffer test)`,
+    expectedResult: `Form input fields should be enforcing maximum character boundaries, preventing text clipping, and rejecting input beyond boundary limits.`,
+    actualResult: 'Pending Execution / Untested',
+    executedDateStage: defaultDate,
+    statusStage: 'Untested',
+    executedDateProd: '',
+    statusProd: 'Untested',
+    sectionId: section.id,
+    sectionName: formName,
+    type: 'Negative',
+    severity: 'Major',
+    priority: 'P1'
+  });
+
+  // 6. FUNCTIONAL / CONCURRENCY: DOUBLE-CLICK & SUBMIT DEBOUNCING
+  testCases.push({
+    testScenarioId: tsId,
+    testScenarioDescription: tsDesc,
+    testCaseId: nextTcId(),
+    testCaseDescription: `Verify double-submit prevention and submit button disable/spinner state in '${formName}'`,
+    testStep: `1. Fill in all form fields with valid test data.\n2. Click submit button '${submitBtnText}' rapidly twice in succession (interval < 250ms).\n3. Open browser DevTools Network tab and verify only a single HTTP request is sent.`,
+    testData: `Action: Rapid double-click on '${submitBtnText}' button`,
+    expectedResult: `Submit button should be disabling immediately upon initial click to prevent duplicate submissions or multiple transactions.`,
+    actualResult: 'Pending Execution / Untested',
+    executedDateStage: defaultDate,
+    statusStage: 'Untested',
+    executedDateProd: '',
+    statusProd: 'Untested',
+    sectionId: section.id,
+    sectionName: formName,
+    type: 'Negative',
+    severity: 'Major',
+    priority: 'P1'
+  });
+
+  // 7. USABILITY: FORM RESET & STATE CLEAR
+  testCases.push({
+    testScenarioId: tsId,
+    testScenarioDescription: tsDesc,
+    testCaseId: nextTcId(),
+    testCaseDescription: `Verify form reset / clear functionality restores all fields to default blank state in '${formName}'`,
+    testStep: `1. Enter values across all inputs, dropdowns, and checkboxes in '${formName}'.\n2. Click 'Reset' / 'Clear' button or trigger form reset action.\n3. Verify all inputs return to placeholder/empty state and all validation error notices clear.`,
+    testData: `Action: Click Reset / Clear Form`,
+    expectedResult: `Form should be cleanly clearing all input values and errors upon reset.`,
+    actualResult: 'Pending Execution / Untested',
+    executedDateStage: defaultDate,
+    statusStage: 'Untested',
+    executedDateProd: '',
+    statusProd: 'Untested',
+    sectionId: section.id,
+    sectionName: formName,
+    type: 'Usability',
+    severity: 'Minor',
+    priority: 'P2'
+  });
+
+  // 8. SECURITY: XSS VECTOR SANITIZATION
+  testCases.push({
+    testScenarioId: tsId,
+    testScenarioDescription: tsDesc,
+    testCaseId: nextTcId(),
+    testCaseDescription: `Verify Cross-Site Scripting (XSS) payload sanitization across all input fields and textarea in '${formName}'`,
+    testStep: `1. Inject script attack vectors into input fields: <script>alert('XSS')</script>, <img src=x onerror=alert(1)>, "><svg/onload=alert('XSS')>.\n2. Submit form and inspect rendered response / preview.\n3. Verify raw script does not execute in DOM or confirmation messages.`,
+    testData: `XSS Vectors: "<script>alert('XSS')</script>", "<img src=x onerror=alert(1)>"`,
+    expectedResult: `XSS script payload should be safely escaped as plain text without executing JavaScript.`,
+    actualResult: 'Pending Execution / Untested',
+    executedDateStage: defaultDate,
+    statusStage: 'Untested',
+    executedDateProd: '',
+    statusProd: 'Untested',
+    sectionId: section.id,
+    sectionName: formName,
+    type: 'Security',
+    severity: 'Critical',
+    priority: 'P0'
+  });
+
+  // 9. SECURITY: SQL INJECTION & SPECIAL CHARACTERS RESILIENCE
+  testCases.push({
+    testScenarioId: tsId,
+    testScenarioDescription: tsDesc,
+    testCaseId: nextTcId(),
+    testCaseDescription: `Verify SQL Injection string sanitization and special character resilience in '${formName}' input fields`,
+    testStep: `1. Inject SQL payloads into input fields: ' OR 1=1 --, '; DROP TABLE users; --, ' UNION SELECT NULL--.\n2. Input special symbols: ' " & < > % ; \\ / ^ $ ~.\n3. Submit form and check response body and HTTP status code.`,
+    testData: `SQL Payloads: "' OR 1=1 --", "'; DROP TABLE users; --"`,
+    expectedResult: `SQL injection string payload should be safely sanitized without exposing database errors.`,
+    actualResult: 'Pending Execution / Untested',
+    executedDateStage: defaultDate,
+    statusStage: 'Untested',
+    executedDateProd: '',
+    statusProd: 'Untested',
+    sectionId: section.id,
+    sectionName: formName,
+    type: 'Security',
+    severity: 'Critical',
+    priority: 'P0'
+  });
+
+  // 10. SECURITY: CSRF TOKEN & HTTPS ACTION
+  testCases.push({
+    testScenarioId: tsId,
+    testScenarioDescription: tsDesc,
+    testCaseId: nextTcId(),
+    testCaseDescription: `Verify Cross-Site Request Forgery (CSRF) token validation and secure HTTPS transmission in '${formName}'`,
+    testStep: `1. Inspect form tag attributes (action, method).\n2. Verify form submission action protocol uses HTTPS.\n3. Verify presence of hidden CSRF anti-forgery token or custom anti-CSRF request header.\n4. Verify sensitive form inputs are NOT passed in URL query parameters (GET).`,
+    testData: `Security Attributes: HTTPS Action, CSRF Token / Header, POST Method`,
+    expectedResult: `Form should be submitting over HTTPS with a valid CSRF token, preventing unauthorized cross-origin forged submissions.`,
+    actualResult: 'Pending Execution / Untested',
+    executedDateStage: defaultDate,
+    statusStage: 'Untested',
+    executedDateProd: '',
+    statusProd: 'Untested',
+    sectionId: section.id,
+    sectionName: formName,
+    type: 'Security',
+    severity: 'Critical',
+    priority: 'P0'
+  });
+
+  // 11. FUNCTIONAL: MANDATORY CHECKBOX & TERMS AGREEMENT
+  if (hasCheckbox || inputs.length > 2) {
+    testCases.push({
+      testScenarioId: tsId,
+      testScenarioDescription: tsDesc,
+      testCaseId: nextTcId(),
+      testCaseDescription: `Verify mandatory checkbox agreement (e.g. Terms & Privacy) and radio group mutual exclusivity in '${formName}'`,
+      testStep: `1. Fill out all valid form text fields, but leave mandatory Terms & Conditions checkbox unchecked.\n2. Click submit button and verify submission is blocked.\n3. Check Terms checkbox and verify submission proceeds.\n4. If radio buttons exist, verify selecting one radio unchecks previous option.`,
+      testData: `Interactive Controls: Checkbox [required], Radio Group [name]`,
+      expectedResult: `Mandatory agreement checkbox should be required before submission proceeds, and radio button options should be strictly mutually exclusive.`,
+      actualResult: 'Pending Execution / Untested',
+      executedDateStage: defaultDate,
+      statusStage: 'Untested',
+      executedDateProd: '',
+      statusProd: 'Untested',
+      sectionId: section.id,
+      sectionName: formName,
+      type: 'Positive',
+      severity: 'Major',
+      priority: 'P1'
+    });
+  }
+
+  // 12. PASSWORD COMPLEXITY & SHOW/HIDE TOGGLE (if password field exists)
+  if (hasPassword) {
+    testCases.push({
+      testScenarioId: tsId,
+      testScenarioDescription: tsDesc,
+      testCaseId: nextTcId(),
+      testCaseDescription: `Verify password complexity requirements and Show/Hide unmask password toggle in '${formName}'`,
+      testStep: `1. Enter weak password (e.g. '123456') and verify complexity meter / validation warning.\n2. Enter valid strong password meeting criteria (uppercase, lowercase, number, symbol).\n3. Click eye icon / Show Password toggle to unmask password and verify plain text visibility, then click to mask again.`,
+      testData: `Password Payloads: Weak "123456", Strong "P@ssw0rd2026!Secure"`,
+      expectedResult: `Password field should be enforcing password strength rules, and the Show/Hide toggle should be smoothly alternating between masked and unmasked types.`,
+      actualResult: 'Pending Execution / Untested',
+      executedDateStage: defaultDate,
+      statusStage: 'Untested',
+      executedDateProd: '',
+      statusProd: 'Untested',
+      sectionId: section.id,
+      sectionName: formName,
+      type: 'Positive',
+      severity: 'Major',
+      priority: 'P1'
+    });
+  }
+
+  // 13. FILE UPLOAD RESTRICTIONS (if file upload input exists)
+  if (hasFile) {
+    testCases.push({
+      testScenarioId: tsId,
+      testScenarioDescription: tsDesc,
+      testCaseId: nextTcId(),
+      testCaseDescription: `Verify file upload format restrictions (allowed MIME types), file size limits, and malicious executable rejection in '${formName}'`,
+      testStep: `1. Attempt to upload disallowed executable file format (e.g., .exe, .sh, .bat, .php).\n2. Attempt to upload file exceeding maximum allowable size limit (e.g. >10MB).\n3. Upload valid allowable file format (e.g. .pdf, .png, .jpg).\n4. Verify upload progress and file validation responses.`,
+      testData: `Test Files: malicious.php, oversized_50MB.pdf, valid_sample.pdf`,
+      expectedResult: `File upload input should be rejecting unauthorized extensions and oversized files with clear error notices, and successfully accepting valid file formats.`,
+      actualResult: 'Pending Execution / Untested',
+      executedDateStage: defaultDate,
+      statusStage: 'Untested',
+      executedDateProd: '',
+      statusProd: 'Untested',
+      sectionId: section.id,
+      sectionName: formName,
+      type: 'Negative',
+      severity: 'Critical',
+      priority: 'P0'
+    });
+  }
+
+  // 14. ACCESSIBILITY: KEYBOARD TAB ORDER & FOCUS OUTLINE
+  testCases.push({
+    testScenarioId: tsId,
+    testScenarioDescription: tsDesc,
+    testCaseId: nextTcId(),
+    testCaseDescription: `Verify full keyboard navigation (Tab / Shift+Tab) & visible focus indicator across form controls in '${formName}'`,
+    testStep: `1. Use 'Tab' and 'Shift+Tab' keys to navigate through interactive controls in '${formName}'.\n2. Check for visible focus outline on each input, dropdown, checkbox, and button.\n3. Press 'Enter' or 'Space' to activate.`,
+    testData: `Keys: Tab, Shift+Tab, Enter, Space`,
+    expectedResult: `All interactive controls should be receiving logical focus order with clear visible focus outline.`,
+    actualResult: 'Pending Execution / Untested',
+    executedDateStage: defaultDate,
+    statusStage: 'Untested',
+    executedDateProd: '',
+    statusProd: 'Untested',
+    sectionId: section.id,
+    sectionName: formName,
+    type: 'Accessibility',
+    severity: 'Major',
+    priority: 'P1'
+  });
+
+  // 15. ACCESSIBILITY: LABELS & ARIA ATTRIBUTES (WCAG 2.1 AA)
+  testCases.push({
+    testScenarioId: tsId,
+    testScenarioDescription: tsDesc,
+    testCaseId: nextTcId(),
+    testCaseDescription: `Verify semantic <label for> associations, aria-required, and aria-invalid attributes in '${formName}'`,
+    testStep: `1. Inspect DOM markup to ensure every input field has an associated <label for="..."> or aria-label.\n2. Verify required inputs have aria-required="true".\n3. Trigger validation error and inspect presence of aria-invalid="true" and aria-describedby pointing to the error message.`,
+    testData: `ARIA Attributes: <label for>, aria-required="true", aria-invalid="true", aria-describedby`,
+    expectedResult: `Assistive technology should be correctly identifying all input labels, mandatory states, and inline error announcements.`,
+    actualResult: 'Pending Execution / Untested',
+    executedDateStage: defaultDate,
+    statusStage: 'Untested',
+    executedDateProd: '',
+    statusProd: 'Untested',
+    sectionId: section.id,
+    sectionName: formName,
+    type: 'Accessibility',
+    severity: 'Major',
+    priority: 'P1'
+  });
+
+  // 16. RESPONSIVE & MOBILE: VIRTUAL KEYBOARDS & TOUCH TARGET SIZING
+  testCases.push({
+    testScenarioId: tsId,
+    testScenarioDescription: tsDesc,
+    testCaseId: nextTcId(),
+    testCaseDescription: `Verify mobile responsive form layout, touch target sizing (>= 44x44px), and virtual keyboard input modes in '${formName}'`,
+    testStep: `1. Resize viewport to 375px (Mobile device width).\n2. Inspect form container, input width (100%), and button alignment (no horizontal scroll).\n3. Tap each input on a mobile device / emulator and inspect virtual keyboard type (email keypad for type="email", numeric keypad for type="tel").\n4. Measure touch target bounding box for submit button and checkboxes (minimum 44x44px).`,
+    testData: `Mobile Viewport: 375x812, Touch Target >= 44x44px`,
+    expectedResult: `Form layout should be adapting cleanly to mobile screens without horizontal clipping, inputs should invoke correct virtual keyboards, and buttons should be easily tappable.`,
+    actualResult: 'Pending Execution / Untested',
+    executedDateStage: defaultDate,
+    statusStage: 'Untested',
+    executedDateProd: '',
+    statusProd: 'Untested',
+    sectionId: section.id,
+    sectionName: formName,
+    type: 'Responsive',
+    severity: 'Major',
+    priority: 'P1'
+  });
+
+  return testCases;
 }
 
 // Master Section Test Case Generation Matrix
@@ -603,89 +1017,10 @@ function generateTestCasesFromSections(sections, sourceUrl = '') {
       });
     }
 
+    // 4. EXHAUSTIVE FORM QA TEST SUITE (ALL SCENARIOS)
     if (section.features.hasForm || section.inputs.length > 0) {
-      testCases.push({
-        testScenarioId: tsId,
-        testScenarioDescription: tsDesc,
-        testCaseId: `TC-${String(tcIdCounter++).padStart(4, '0')}`,
-        testCaseDescription: `Verify successful form submission with valid input data in '${secName}'`,
-        testStep: `1. Enter valid data in fields (${section.inputs.map(i => i.name || i.placeholder || i.type).join(', ')}).\n2. Click submit button '${section.buttons[0]?.text || 'Submit'}'.\n3. Observe UI response and success confirmation message.`,
-        testData: `Valid Inputs (Name: John Doe, Email: john.doe@example.com)`,
-        expectedResult: 'Form submission should be succeeding and displaying a clear user feedback message without crashing.',
-        actualResult: 'Pending Execution / Untested',
-        executedDateStage: defaultDate,
-        statusStage: 'Untested',
-        executedDateProd: '',
-        statusProd: 'Untested',
-        sectionId: section.id,
-        sectionName: secName,
-        type: 'Positive',
-        severity: 'Critical',
-        priority: 'P0'
-      });
-    }
-
-    // 4. NEGATIVE FUNCTIONAL & EDGE CASES
-    if (section.features.hasForm || section.inputs.length > 0) {
-      testCases.push({
-        testScenarioId: tsId,
-        testScenarioDescription: tsDesc,
-        testCaseId: `TC-${String(tcIdCounter++).padStart(4, '0')}`,
-        testCaseDescription: `Verify inline validation error when submitting empty mandatory fields in '${secName}'`,
-        testStep: `1. Leave all required input fields empty.\n2. Click submit button '${section.buttons[0]?.text || 'Submit'}'.\n3. Inspect error indicators.`,
-        testData: `Submission Payload: Empty String`,
-        expectedResult: 'Form validation error message should be displayed highlighting required fields in red.',
-        actualResult: 'Pending Execution / Untested',
-        executedDateStage: defaultDate,
-        statusStage: 'Untested',
-        executedDateProd: '',
-        statusProd: 'Untested',
-        sectionId: section.id,
-        sectionName: secName,
-        type: 'Negative',
-        severity: 'Critical',
-        priority: 'P0'
-      });
-
-      testCases.push({
-        testScenarioId: tsId,
-        testScenarioDescription: tsDesc,
-        testCaseId: `TC-${String(tcIdCounter++).padStart(4, '0')}`,
-        testCaseDescription: `Verify input boundary limits & invalid email format validation in '${secName}'`,
-        testStep: `1. Enter invalid email format (e.g. 'user@domain', 'plaintext').\n2. Enter >1000 characters into input field.\n3. Click submit.`,
-        testData: `Email Payload: "user@domain", String Length: 1050 chars`,
-        expectedResult: 'Form input field should be rejecting invalid email formats and string lengths over boundary limit.',
-        actualResult: 'Pending Execution / Untested',
-        executedDateStage: defaultDate,
-        statusStage: 'Untested',
-        executedDateProd: '',
-        statusProd: 'Untested',
-        sectionId: section.id,
-        sectionName: secName,
-        type: 'Negative',
-        severity: 'Major',
-        priority: 'P1'
-      });
-
-      testCases.push({
-        testScenarioId: tsId,
-        testScenarioDescription: tsDesc,
-        testCaseId: `TC-${String(tcIdCounter++).padStart(4, '0')}`,
-        testCaseDescription: `Verify double-submit prevention and submit button disable state in '${secName}'`,
-        testStep: `1. Fill form with valid data.\n2. Click submit button rapidly twice in succession.\n3. Check network tab for duplicate requests.`,
-        testData: `Action: Rapid Double Click on Submit Button`,
-        expectedResult: 'Submit button should be disabling immediately upon initial click to prevent duplicate submissions.',
-        actualResult: 'Pending Execution / Untested',
-        executedDateStage: defaultDate,
-        statusStage: 'Untested',
-        executedDateProd: '',
-        statusProd: 'Untested',
-        sectionId: section.id,
-        sectionName: secName,
-        type: 'Negative',
-        severity: 'Major',
-        priority: 'P1'
-      });
+      const formTestCases = generateFormTestSuite(section, tsId, tsDesc, defaultDate, () => `TC-${String(tcIdCounter++).padStart(4, '0')}`);
+      testCases.push(...formTestCases);
     }
 
     // 5. ACCESSIBILITY (WCAG 2.1 AA)
