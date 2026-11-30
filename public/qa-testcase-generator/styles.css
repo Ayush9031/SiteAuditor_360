@@ -286,17 +286,27 @@ html.in-iframe, body.in-iframe {
   display: flex;
   align-items: center;
   gap: 8px;
-  transition: all 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.2s ease,
+              background-color 0.2s ease,
+              box-shadow 0.22s ease;
 }
 
-.tab-btn:hover {
-  color: var(--text-heading);
+@media (hover: hover) {
+  .tab-btn:hover {
+    color: var(--text-heading);
+    transform: translateY(-1px);
+  }
+}
+
+.tab-btn:active {
+  transform: scale(0.97);
 }
 
 .tab-btn.active {
   background: #ffffff;
   color: var(--color-blue);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.14);
 }
 
 .helper-text-sparkle {
@@ -315,6 +325,24 @@ html.in-iframe, body.in-iframe {
 
 .tab-content.active {
   display: block;
+  animation: tcTabFadeIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes tcTabFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-content.active {
+    animation: none !important;
+  }
 }
 
 .input-glow-wrapper {
@@ -1134,7 +1162,7 @@ html.in-iframe, body.in-iframe {
 .btn-stop,
 button.btn-stop,
 .btn-stop-danger {
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center !important;
   justify-content: center !important;
   gap: 8px !important;

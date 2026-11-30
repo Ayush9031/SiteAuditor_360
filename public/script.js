@@ -2269,6 +2269,7 @@ function switchMainTab(tabName, updateUrl = true, event = null) {
       tabEl.setAttribute("aria-selected", "false");
     }
     if (viewEl) {
+      if (viewEl.style.display) viewEl.style.display = "";
       viewEl.classList.add("hidden");
     }
   });
@@ -2288,7 +2289,12 @@ function switchMainTab(tabName, updateUrl = true, event = null) {
       } catch(_) {}
     }
     if (activeViewEl) {
+      if (activeViewEl.style.display) activeViewEl.style.display = "";
       activeViewEl.classList.remove("hidden");
+      // Re-trigger entrance animation cleanly on every tab switch
+      activeViewEl.classList.remove("tab-entering");
+      void activeViewEl.offsetWidth;
+      activeViewEl.classList.add("tab-entering");
     }
 
     // Populate active URL if empty or placeholder

@@ -128,9 +128,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const btnUrl = document.getElementById('btnAnalyzeUrl');
     const btnHtml = document.getElementById('btnAnalyzeHtml');
+    const btnStopUrl = document.getElementById('btnStopUrlAnalyze');
+    const btnStopHtml = document.getElementById('btnStopHtmlAnalyze');
 
     if (btnUrl) { btnUrl.disabled = false; btnUrl.innerHTML = '<i class="fa-solid fa-bolt"></i> Analyze & Generate Test Cases'; }
     if (btnHtml) { btnHtml.disabled = false; btnHtml.innerHTML = '<i class="fa-solid fa-microchip"></i> Parse HTML & Generate Test Cases'; }
+    if (btnStopUrl) btnStopUrl.classList.add('hidden');
+    if (btnStopHtml) btnStopHtml.classList.add('hidden');
     if (loadingState) loadingState.classList.add('hidden');
 
     if (wasRunning) {
@@ -866,11 +870,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnUrl = document.getElementById('btnAnalyzeUrl');
     const btnHtml = document.getElementById('btnAnalyzeHtml');
 
-    if (btnStopUrl) btnStopUrl.classList.remove('hidden');
-    if (btnStopHtml) btnStopHtml.classList.remove('hidden');
+    if (btnStopUrl && payload.url) btnStopUrl.classList.remove('hidden');
+    if (btnStopHtml && payload.rawHtml) btnStopHtml.classList.remove('hidden');
     if (btnUrl) { btnUrl.disabled = true; btnUrl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing...'; }
     if (btnHtml) { btnHtml.disabled = true; btnHtml.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Parsing...'; }
 
+    if (analyzeAbortController) {
+      analyzeAbortController.abort();
+    }
     analyzeAbortController = new AbortController();
 
     try {
@@ -918,7 +925,7 @@ document.addEventListener('DOMContentLoaded', () => {
       scheduleHeightSync();
 
     } catch (err) {
-      if (payload.rawHtml) {
+      if (err.name !== 'AbortError' && payload.rawHtml) {
         try {
           const clientReport = generateClientSideReportFromHtml(payload.rawHtml, 'Direct HTML Source Code');
           currentReport = clientReport;
@@ -938,6 +945,8 @@ document.addEventListener('DOMContentLoaded', () => {
     } finally {
       analyzeAbortController = null;
       loadingState.classList.add('hidden');
+      if (btnStopUrl) btnStopUrl.classList.add('hidden');
+      if (btnStopHtml) btnStopHtml.classList.add('hidden');
       if (btnUrl) { btnUrl.disabled = false; btnUrl.innerHTML = '<i class="fa-solid fa-bolt"></i> Analyze & Generate Test Cases'; }
       if (btnHtml) { btnHtml.disabled = false; btnHtml.innerHTML = '<i class="fa-solid fa-microchip"></i> Parse HTML & Generate Test Cases'; }
       scheduleHeightSync();
