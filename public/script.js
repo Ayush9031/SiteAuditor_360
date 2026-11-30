@@ -56,7 +56,7 @@ function syncThemeToIframes(theme) {
 
 function initTheme() {
   try {
-    const saved = localStorage.getItem('siteauditor_theme');
+    const saved = sessionStorage.getItem('siteauditor_theme');
     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const currentTheme = saved || (prefersDark ? 'dark' : 'light');
     document.documentElement.setAttribute('data-theme', currentTheme);
@@ -69,7 +69,7 @@ function toggleTheme() {
   const next = current === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
   try {
-    localStorage.setItem('siteauditor_theme', next);
+    sessionStorage.setItem('siteauditor_theme', next);
   } catch (_) {}
   trackGtmEvent('theme_toggled', { theme: next });
   syncThemeToIframes(next);
@@ -77,7 +77,7 @@ function toggleTheme() {
 
 if (typeof window !== 'undefined' && window.matchMedia) {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
-    if (!localStorage.getItem('siteauditor_theme')) {
+    if (!sessionStorage.getItem('siteauditor_theme')) {
       const theme = e.matches ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', theme);
       syncThemeToIframes(theme);
@@ -2244,6 +2244,20 @@ const routeToTab = {
   "/qa-testcase-generator/": "testcaseGen"
 };
 
+const tabTitles = {
+  pagespeed: "SiteAuditor 360 — Free Website Speed, SEO & Security Auditor",
+  deadlinks: "Broken Link Checker & Dead URL Crawler — SiteAuditor 360",
+  a11yClassic: "WCAG Accessibility Audit & Contrast Checker — SiteAuditor 360",
+  w3c: "Official W3C HTML Markup Validator — SiteAuditor 360",
+  security: "Website Security & SSL/TLS Vulnerability Scanner — SiteAuditor 360",
+  a11y2: "Accessibility 2.0 (WCAG 2.2 AA/AAA) Auditor — SiteAuditor 360",
+  secHeaders: "Scott Helme Security Headers Grader — SiteAuditor 360",
+  seo: "Technical SEO & Schema Markup Inspector — SiteAuditor 360",
+  imageExtractor: "Deep Image Extractor & WebP/AVIF Optimizer — SiteAuditor 360",
+  seoComparator: "SEO Meta Inspector & Staging Comparator — SiteAuditor 360",
+  testcaseGen: "Automated QA Testcase Generator & DOM Inspector — SiteAuditor 360"
+};
+
 function switchMainTab(tabName, updateUrl = true, event = null) {
   if (event && event.preventDefault) {
     event.preventDefault();
@@ -2310,6 +2324,9 @@ function switchMainTab(tabName, updateUrl = true, event = null) {
     const targetPath = targetRoute.replace(/\/+$/, '') || '/';
     if (currentPath !== targetPath) {
       window.history.pushState({ tab: currentTab }, "", targetRoute);
+    }
+    if (tabTitles[currentTab]) {
+      document.title = tabTitles[currentTab];
     }
   }
 

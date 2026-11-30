@@ -233,7 +233,7 @@
   <script>
     (function() {
       try {
-        var savedTheme = localStorage.getItem('siteauditor_theme');
+        var savedTheme = sessionStorage.getItem('siteauditor_theme');
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         var theme = savedTheme ? savedTheme : (prefersDark ? 'dark' : 'light');
         document.documentElement.setAttribute('data-theme', theme);

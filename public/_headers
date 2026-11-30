@@ -38,18 +38,18 @@
   Content-Type: application/json; charset=utf-8
   Cache-Control: public, max-age=86400
 
-# Core App Scripts & Styles (High-Performance Edge Caching with Stale-While-Revalidate)
+# Core App Scripts & Styles (Always Revalidate on Deploy)
 /style.css
   Content-Type: text/css; charset=utf-8
-  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
 
 /script.js
   Content-Type: application/javascript; charset=utf-8
-  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
 
 /analytics-tracker.js
   Content-Type: application/javascript; charset=utf-8
-  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+  Cache-Control: public, max-age=3600, must-revalidate
 
 # Sub-App Bundles & Assets
 /seo-meta-comparator/assets/*
@@ -57,11 +57,11 @@
 
 /qa-testcase-generator/*.css
   Content-Type: text/css; charset=utf-8
-  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
 
 /qa-testcase-generator/*.js
   Content-Type: application/javascript; charset=utf-8
-  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
 
 # High-Performance Cached Media & Static Binary Files
 /*.webp

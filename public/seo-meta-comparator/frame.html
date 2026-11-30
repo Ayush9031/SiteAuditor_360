@@ -78,7 +78,7 @@
           theme = window.parent.document.documentElement.getAttribute('data-theme') || theme;
         }
         if (!theme || theme === 'light') {
-          var saved = localStorage.getItem('siteauditor_theme');
+          var saved = sessionStorage.getItem('siteauditor_theme');
           if (saved) {
             theme = saved;
           } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
