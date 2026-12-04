@@ -1552,4 +1552,29 @@ document.addEventListener('DOMContentLoaded', () => {
     if (results) ro.observe(results);
     if (document.body) ro.observe(document.body);
   }
+
+  // Parent-scroll-aware reveal for result sections & cards inside iframe
+  (function initTcScrollReveal() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    function revealVisibleCards() {
+      const frameEl = window.frameElement;
+      const parentWin = frameEl ? window.parent : window;
+      const frameTop = frameEl ? frameEl.getBoundingClientRect().top : 0;
+      const viewH = parentWin.innerHeight || window.innerHeight;
+      document.querySelectorAll('.glass-card, .metric-glass-box').forEach(el => {
+        if (el.offsetParent === null || el.dataset.tcRevealed) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.height > 0 && frameTop + rect.top < viewH * 0.98) {
+          el.dataset.tcRevealed = '1';
+          el.classList.add('tc-revealed');
+        }
+      });
+    }
+    if (window.frameElement && window.parent) {
+      window.parent.addEventListener('scroll', revealVisibleCards, { passive: true });
+      window.parent.addEventListener('resize', revealVisibleCards, { passive: true });
+    }
+    window.addEventListener('scroll', revealVisibleCards, { passive: true });
+    revealVisibleCards();
+  })();
 });

@@ -464,6 +464,36 @@
         subtree: true
       });
     })();
+
+    // Parent-scroll-aware reveal inside iframe
+    (function () {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      function checkIframeReveals() {
+        const frameEl = window.frameElement;
+        const parentWin = frameEl ? window.parent : window;
+        const frameTop = frameEl ? frameEl.getBoundingClientRect().top : 0;
+        const viewH = parentWin.innerHeight || window.innerHeight;
+        document.querySelectorAll('.glass-panel, .animated-entry').forEach(el => {
+          if (el.dataset.seoRevealed) return;
+          const rect = el.getBoundingClientRect();
+          if (rect.height === 0) return;
+          if (frameTop + rect.top < viewH * 0.98) {
+            el.dataset.seoRevealed = '1';
+            el.style.animationPlayState = 'running';
+          }
+        });
+      }
+      if (window.frameElement && window.parent) {
+        window.parent.addEventListener('scroll', checkIframeReveals, { passive: true });
+        window.parent.addEventListener('resize', checkIframeReveals, { passive: true });
+      }
+      window.addEventListener('scroll', checkIframeReveals, { passive: true });
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', checkIframeReveals);
+      } else {
+        checkIframeReveals();
+      }
+    })();
   </script>
   <script src="/analytics-tracker.js" defer></script>
 </body>

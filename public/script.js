@@ -2393,7 +2393,7 @@ if (typeof window !== "undefined") {
   });
 }
 
-// ─── GLOBAL ON-SCROLL REVEAL ANIMATIONS (EVERY PAGE) ─────────────────────────
+// ─── GLOBAL ON-SCROLL REVEAL ANIMATIONS (EVERY PAGE & SECTION) ───────────────
 (function initGlobalScrollAnimations() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
@@ -2402,17 +2402,29 @@ if (typeof window !== "undefined") {
   if (prefersReducedMotion || typeof IntersectionObserver === "undefined") return;
 
   const REVEAL_GROUPS = [
-    { selector: ".seo-section-title, .seo-section-subtitle", stagger: 45, maxDelay: 180 },
+    { selector: ".seo-section-title, .seo-section-subtitle, .detailed-section-title", stagger: 45, maxDelay: 180 },
     { selector: ".seo-feature-card", stagger: 55, maxDelay: 275 },
     { selector: ".seo-step-card", stagger: 85, maxDelay: 255 },
     { selector: ".faq-item", stagger: 45, maxDelay: 225 },
+    {
+      selector: ".performance-section, .diagnose-section, .a11y2-categories-section, .a11y2-manual-section, .sec-panel, .detailed-seo-card, .w3c-card, .speed-panel, .card:not(.hidden)",
+      stagger: 55,
+      maxDelay: 240
+    },
+    { selector: ".metric-card, .a11y2-score-card, .score-card, .engine-card, .summary-stat-card", stagger: 45, maxDelay: 225 },
     { selector: ".trust-badges-strip, .app-footer", stagger: 0, maxDelay: 0 }
   ];
 
   let observer = null;
+  let setupScheduled = false;
+
+  function isVisible(el) {
+    return el && el.offsetParent !== null && !el.closest(".hidden");
+  }
 
   function revealIfInView(el) {
     if (!el || el.classList.contains("is-revealed")) return false;
+    if (!isVisible(el)) return false;
     const rect = el.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) return false;
     if (rect.top < window.innerHeight * 0.96) {
@@ -2424,6 +2436,7 @@ if (typeof window !== "undefined") {
   }
 
   function setupReveals() {
+    setupScheduled = false;
     if (!observer) {
       observer = new IntersectionObserver(
         entries => {
@@ -2434,21 +2447,24 @@ if (typeof window !== "undefined") {
             }
           });
         },
-        { threshold: 0.08, rootMargin: "0px 0px -36px 0px" }
+        { threshold: 0.06, rootMargin: "0px 0px -28px 0px" }
       );
     }
 
     REVEAL_GROUPS.forEach(({ selector, stagger, maxDelay }) => {
       const nodes = document.querySelectorAll(selector);
-      nodes.forEach((el, idx) => {
+      let visibleIdx = 0;
+      nodes.forEach(el => {
+        if (!isVisible(el)) return;
         if (el.dataset.scrollRevealInit) {
           revealIfInView(el);
           return;
         }
         el.dataset.scrollRevealInit = "1";
         if (stagger > 0) {
-          const delay = Math.min((idx % 6) * stagger, maxDelay);
+          const delay = Math.min((visibleIdx % 6) * stagger, maxDelay);
           el.style.setProperty("--reveal-delay", `${delay}ms`);
+          visibleIdx++;
         }
         el.classList.add("scroll-reveal");
         if (!revealIfInView(el)) {
@@ -2458,16 +2474,48 @@ if (typeof window !== "undefined") {
     });
   }
 
+  function scheduleSetup() {
+    if (setupScheduled) return;
+    setupScheduled = true;
+    requestAnimationFrame(setupReveals);
+  }
+
   function refreshReveals() {
+    scheduleSetup();
     document.querySelectorAll(".scroll-reveal:not(.is-revealed)").forEach(revealIfInView);
   }
 
   window.__refreshScrollReveals = refreshReveals;
 
+  function startObserver() {
+    if (!document.body) return;
+    new MutationObserver(mutations => {
+      for (const m of mutations) {
+        if (m.type === "childList" && m.addedNodes.length > 0) {
+          scheduleSetup();
+          return;
+        }
+        if (m.type === "attributes" && m.target && !m.target.classList.contains("hidden")) {
+          scheduleSetup();
+          return;
+        }
+      }
+    }).observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class"]
+    });
+  }
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", setupReveals);
+    document.addEventListener("DOMContentLoaded", () => {
+      setupReveals();
+      startObserver();
+    });
   } else {
     setupReveals();
+    startObserver();
   }
 
   window.addEventListener("scroll", refreshReveals, { passive: true });
