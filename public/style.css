@@ -4566,29 +4566,41 @@ html {
 /* 1. View Switch Entrance Animation (Zero CLS layout shift, Desktop/iPad/Mobile) */
 .tab-tool-view:not(.hidden),
 .multi-tool-view:not(.hidden),
+.a11y2-main-view:not(.hidden),
+.sec-headers-main-view:not(.hidden),
 .tab-tool-view.tab-entering:not(.hidden),
-.multi-tool-view.tab-entering:not(.hidden) {
+.multi-tool-view.tab-entering:not(.hidden),
+.a11y2-main-view.tab-entering:not(.hidden),
+.sec-headers-main-view.tab-entering:not(.hidden) {
   animation: viewFadeSlideIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: opacity, transform;
 }
 
 .tab-tool-view.tab-entering:not(.hidden) .hero-badge,
-.multi-tool-view.tab-entering:not(.hidden) .hero-badge {
+.multi-tool-view.tab-entering:not(.hidden) .hero-badge,
+.a11y2-main-view.tab-entering:not(.hidden) .hero-badge,
+.sec-headers-main-view.tab-entering:not(.hidden) .sec-hero-top-strip {
   animation: tabStaggerUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.04s both;
 }
 
 .tab-tool-view.tab-entering:not(.hidden) .hero-title,
-.multi-tool-view.tab-entering:not(.hidden) .hero-title {
+.multi-tool-view.tab-entering:not(.hidden) .hero-title,
+.a11y2-main-view.tab-entering:not(.hidden) .hero-title,
+.sec-headers-main-view.tab-entering:not(.hidden) .sec-hero-title {
   animation: tabStaggerUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
 }
 
 .tab-tool-view.tab-entering:not(.hidden) .hero-subtitle,
-.multi-tool-view.tab-entering:not(.hidden) .hero-subtitle {
+.multi-tool-view.tab-entering:not(.hidden) .hero-subtitle,
+.a11y2-main-view.tab-entering:not(.hidden) .hero-subtitle,
+.sec-headers-main-view.tab-entering:not(.hidden) .sec-hero-subtitle {
   animation: tabStaggerUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.13s both;
 }
 
 .tab-tool-view.tab-entering:not(.hidden) .search-bar,
-.multi-tool-view.tab-entering:not(.hidden) .search-bar {
+.multi-tool-view.tab-entering:not(.hidden) .search-bar,
+.a11y2-main-view.tab-entering:not(.hidden) .search-bar,
+.sec-headers-main-view.tab-entering:not(.hidden) .search-bar {
   animation: tabStaggerUp 0.46s cubic-bezier(0.16, 1, 0.3, 1) 0.17s both;
 }
 
@@ -4839,7 +4851,22 @@ html {
   color: #93c5fd !important;
 }
 
-/* 10. Senior Accessibility: Respect Reduced Motion Preferences */
+/* 10. Global On-Scroll Reveal Animations (Every Page, Zero CLS) */
+.scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0) scale(0.985);
+  transition: opacity 0.56s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+              transform 0.6s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.scroll-reveal.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: auto;
+}
+
+/* 11. Senior Accessibility: Respect Reduced Motion Preferences */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -4851,9 +4878,17 @@ html {
   }
   .tab-tool-view:not(.hidden),
   .multi-tool-view:not(.hidden),
+  .a11y2-main-view:not(.hidden),
+  .sec-headers-main-view:not(.hidden),
   .results-container:not(.hidden) {
     animation: none !important;
     transform: none !important;
+  }
+  .scroll-reveal,
+  .scroll-reveal.is-revealed {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }
 

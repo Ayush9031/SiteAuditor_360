@@ -340,10 +340,33 @@ html.in-iframe, body.in-iframe {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tab-content.active {
+  .tab-content.active,
+  .results-workspace:not(.hidden) .glass-card,
+  .results-workspace:not(.hidden) .metric-glass-box {
     animation: none !important;
   }
 }
+
+.results-workspace:not(.hidden) .summary-card {
+  animation: tcTabFadeIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.results-workspace:not(.hidden) .sections-card {
+  animation: tcTabFadeIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+
+.results-workspace:not(.hidden) .workbench-card {
+  animation: tcTabFadeIn 0.46s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both;
+}
+
+.results-workspace:not(.hidden) .metric-glass-box {
+  animation: tcTabFadeIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.results-workspace:not(.hidden) .metric-glass-box:nth-child(2) { animation-delay: 0.05s; }
+.results-workspace:not(.hidden) .metric-glass-box:nth-child(3) { animation-delay: 0.10s; }
+.results-workspace:not(.hidden) .metric-glass-box:nth-child(4) { animation-delay: 0.15s; }
+.results-workspace:not(.hidden) .metric-glass-box:nth-child(5) { animation-delay: 0.20s; }
 
 .input-glow-wrapper {
   display: flex;
