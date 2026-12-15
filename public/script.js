@@ -261,6 +261,7 @@ function stopSingleW3c() {
 }
 
 function stopSingleSecurity() {
+  securityScanCancelled = true;
   if (securityEventSource) {
     securityEventSource.close();
     securityEventSource = null;
@@ -391,6 +392,11 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "secHeadersUrlInput", handler: runSecurityHeadersScan },
     { id: "singleSeoUrl", handler: runSingleSeo }
   ];
+
+  const w3cForm = document.querySelector("#w3cView form");
+  if (w3cForm) w3cForm.setAttribute("novalidate", "novalidate");
+  const secForm = document.querySelector("#securityView form");
+  if (secForm) secForm.setAttribute("novalidate", "novalidate");
 
   enterBindings.forEach(({ id, handler }) => {
     const el = document.getElementById(id);
@@ -573,6 +579,9 @@ function filterW3c(type, el) {
       }
     }
   });
+  if (typeof window.__refreshScrollReveals === "function") {
+    requestAnimationFrame(window.__refreshScrollReveals);
+  }
 }
 
 function isTestEnabled(id) {
@@ -1674,6 +1683,15 @@ function copyWaveSummaryReport(containerId) {
   });
 }
 
+function escapeHtmlStr(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 // ─── W3C VALIDATION ───
 async function runW3C(url, signal = null) {
   const statusTexts = [document.getElementById("w3cStatusText"), document.getElementById("singleW3cStatusText")].filter(Boolean);
@@ -1693,25 +1711,50 @@ async function runW3C(url, signal = null) {
       const directUrl = `https://validator.w3.org/nu/?out=json&doc=${encodeURIComponent(url)}`;
       const directData = await safeFetchJson(directUrl, { signal });
       const msgs = Array.isArray(directData.messages) ? directData.messages : [];
-      const errors = msgs.filter(m => m.type === "error");
+      const errors = msgs.filter(m => m.type === "error" || m.type === "non-document-error");
       const warnings = msgs.filter(m => m.type === "info");
       data = {
+        source: "w3c-nu-direct",
         summary: {
           total: msgs.length,
           errors: errors.length,
           warnings: warnings.length
         },
         issues: msgs.map(m => ({
-          type: m.type,
-          message: m.message,
-          line: m.lastLine || "N/A",
+          type: m.type === "non-document-error" ? "error" : (m.type || "info"),
+          subType: m.subType || "",
+          message: m.message || "Validation notice",
+          line: m.lastLine || m.firstLine || "N/A",
           extract: m.extract || ""
         }))
       };
     }
-    
+
+    if (!data || data.error || !data.summary || !Array.isArray(data.issues)) {
+      const errMsg = (data && data.error) ? data.error : "Unexpected response from W3C validation service.";
+      totalEls.forEach(el => el.textContent = "0");
+      errorEls.forEach(el => el.textContent = "0");
+      warningEls.forEach(el => el.textContent = "0");
+      statusTexts.forEach(el => {
+        el.textContent = "❌ Validation Failed";
+        el.style.color = "var(--color-red)";
+      });
+      statusBadges.forEach(el => {
+        el.textContent = "❌ Failed";
+        el.className = "status-badge";
+      });
+      issueContainers.forEach(el => {
+        el.innerHTML = `<p style="padding:16px; color:var(--color-red);">${escapeHtmlStr(errMsg)}</p>`;
+      });
+      return;
+    }
+
+    const sourceLabel = data.source === "html5-standards-engine"
+      ? "HTML5 Standards Engine"
+      : "W3C Nu HTML Checker";
+
     statusTexts.forEach(el => {
-      el.textContent = "✅ Scan Complete";
+      el.textContent = `✅ Scan Complete (${sourceLabel})`;
       el.style.color = "var(--color-green)";
     });
     statusBadges.forEach(el => {
@@ -1719,31 +1762,27 @@ async function runW3C(url, signal = null) {
       el.className = "status-badge complete";
     });
 
-    if (data.error) {
-      issueContainers.forEach(el => {
-        el.innerHTML = `<p style='padding:16px; color:red;'>${data.error}</p>`;
-      });
-      return;
-    }
-
     // Update Counts
     totalEls.forEach(el => el.textContent = data.summary.total);
     errorEls.forEach(el => el.textContent = data.summary.errors);
     warningEls.forEach(el => el.textContent = data.summary.warnings);
 
-    // Issues
+    // Issues (HTML-escaped to prevent DOM/layout corruption from tags inside W3C messages)
     let issuesHtml = "";
     if (data.issues.length === 0) {
       issuesHtml = "<p style='color:var(--color-green); font-weight:500; padding: 20px;'>No validation issues found! 🎉</p>";
     } else {
       data.issues.forEach((i, index) => {
-        const typeLabel = i.type === 'error' ? 'ERROR' : 'WARNING';
+        const isErr = i.type === 'error';
+        const typeClass = isErr ? 'error' : 'info';
+        const typeLabel = isErr ? 'ERROR' : (i.subType === 'info' ? 'INFO' : 'WARNING');
+        const headingColor = isErr ? '#dc2626' : '#d97706';
         issuesHtml += `
-          <div class="w3c-card w3c-item-${i.type}">
-            <h4 style="color: ${i.type === 'error' ? '#dc2626' : '#d97706'}">#${index + 1} &mdash; ${typeLabel}</h4>
-            <p>${i.message}</p>
-            <small style="color:#94a3b8; display:block; margin-top:4px;">Line: ${i.line}</small>
-            ${i.extract ? `<pre>${i.extract.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</pre>` : ''}
+          <div class="w3c-card w3c-item-${typeClass}">
+            <h4 style="color: ${headingColor}">#${index + 1} &mdash; ${typeLabel}</h4>
+            <p>${escapeHtmlStr(i.message)}</p>
+            <small style="color:#94a3b8; display:block; margin-top:4px;">Line: ${escapeHtmlStr(i.line)}</small>
+            ${i.extract ? `<pre>${escapeHtmlStr(i.extract)}</pre>` : ''}
           </div>
         `;
       });
@@ -1781,30 +1820,76 @@ async function runW3C(url, signal = null) {
       el.className = "status-badge";
     });
     issueContainers.forEach(el => {
-      el.innerHTML = `<p style='color:var(--color-red); padding:16px;'>Could not connect to W3C API: ${e.message || 'Validation request failed'}</p>`;
+      el.innerHTML = `<p style='color:var(--color-red); padding:16px;'>Could not connect to W3C API: ${escapeHtmlStr(e.message || 'Validation request failed')}</p>`;
     });
   }
 }
 
-// ─── SECURITY SCAN (SSE STREAMING) ───
+// ─── SECURITY SCAN (SSE STREAMING + JSON FALLBACK) ───
 let securityEventSource = null;
+let securityScanCancelled = false;
 
 function startSecurityScan(url) {
   if (securityEventSource) {
     securityEventSource.close();
     securityEventSource = null;
   }
+  securityScanCancelled = false;
   const stopBtn = document.getElementById("securityStopBtn");
   if (stopBtn) stopBtn.classList.remove("hidden");
   const runBtn = document.getElementById("securityRunBtn");
   if (runBtn) { runBtn.disabled = true; runBtn.textContent = "Scanning..."; }
 
-  securityEventSource = new EventSource("/api/security?url=" + encodeURIComponent(url));
-
   const scoreTexts = [document.getElementById("securityScoreText"), document.getElementById("singleSecurityScoreText")].filter(Boolean);
   const statusEls = [document.getElementById("securityStatusText"), document.getElementById("singleSecurityStatusText")].filter(Boolean);
   const tbodies = [document.getElementById("securityTableBody"), document.getElementById("singleSecurityTableBody")].filter(Boolean);
   const empties = [document.getElementById("securityEmptyState"), document.getElementById("singleSecurityEmptyState")].filter(Boolean);
+
+  function appendFindingRow(item) {
+    empties.forEach(el => el.style.display = "none");
+
+    let color = "#2563eb";
+    if (item.severity === "Critical") color = "#dc2626";
+    else if (item.severity === "High") color = "#ea580c";
+    else if (item.severity === "Medium") color = "#d97706";
+
+    const rowHtml = `
+      <td><span style="color:white; background:${color}; padding:3px 8px; border-radius:4px; font-size:12px; font-weight:bold;">${escapeHtmlStr(item.severity || "Info")}</span></td>
+      <td style="font-weight:500;">${escapeHtmlStr(item.name || "Security Check")}</td>
+      <td style="font-size:13px; color:var(--color-text-secondary);">${escapeHtmlStr(item.details || "")}</td>
+    `;
+
+    tbodies.forEach(tb => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = rowHtml;
+      tb.appendChild(tr);
+    });
+  }
+
+  function applyFinalScore(finalScore, findingsList) {
+    const safeScore = Math.max(0, Math.min(100, Number(finalScore ?? 0)));
+    if (stopBtn) stopBtn.classList.add("hidden");
+    if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan Security"; }
+    statusEls.forEach(el => {
+      el.textContent = "✅ Scan Complete.";
+      el.style.color = "var(--color-green)";
+    });
+    scoreTexts.forEach(el => {
+      el.textContent = `${safeScore}/100`;
+      if (safeScore >= 90) el.style.color = "var(--color-green)";
+      else if (safeScore >= 50) el.style.color = "var(--color-orange)";
+      else el.style.color = "var(--color-red)";
+    });
+    if (Array.isArray(findingsList) && findingsList.length === 0) {
+      empties.forEach(el => {
+        el.textContent = "No vulnerabilities found! 🎉";
+        el.style.display = "block";
+      });
+    }
+  }
+
+  let receivedDone = false;
+  securityEventSource = new EventSource(`/api/security?url=${encodeURIComponent(url)}&_t=${Date.now()}`);
 
   securityEventSource.onmessage = function(e) {
     let data;
@@ -1819,57 +1904,27 @@ function startSecurityScan(url) {
     }
 
     if (data.type === 'finding') {
-      empties.forEach(el => el.style.display = "none");
-
-      let color = "#2563eb"; // Info/Low
-      if (data.severity === "Critical") color = "#dc2626";
-      else if (data.severity === "High") color = "#ea580c";
-      else if (data.severity === "Medium") color = "#d97706";
-
-      const rowHtml = `
-        <td><span style="color:white; background:${color}; padding:3px 8px; border-radius:4px; font-size:12px; font-weight:bold;">${data.severity}</span></td>
-        <td style="font-weight:500;">${data.name}</td>
-        <td style="font-size:13px; color:var(--color-text-secondary);">${data.details}</td>
-      `;
-
-      tbodies.forEach(tb => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = rowHtml;
-        tb.appendChild(tr);
-      });
-
-      scoreTexts.forEach(el => el.textContent = data.currentScore + "/100");
-    }
-
-    if (data.type === 'done') {
-      securityEventSource.close();
-      securityEventSource = null;
-      if (stopBtn) stopBtn.classList.add("hidden");
-      if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan Security"; }
-      statusEls.forEach(el => {
-        el.textContent = "✅ Scan Complete.";
-        el.style.color = "var(--color-green)";
-      });
-      
-      let finalScore = data.score;
-      scoreTexts.forEach(el => {
-        el.textContent = finalScore + "/100";
-        if (finalScore >= 90) el.style.color = "var(--color-green)";
-        else if (finalScore >= 50) el.style.color = "var(--color-orange)";
-        else el.style.color = "var(--color-red)";
-      });
-
-      if (data.findings && data.findings.length === 0) {
-        empties.forEach(el => {
-          el.textContent = "No vulnerabilities found! 🎉";
-          el.style.display = "block";
-        });
+      appendFindingRow(data);
+      if (typeof data.currentScore === 'number') {
+        scoreTexts.forEach(el => el.textContent = `${Math.max(0, Math.min(100, data.currentScore))}/100`);
       }
     }
 
+    if (data.type === 'done') {
+      receivedDone = true;
+      if (securityEventSource) {
+        securityEventSource.close();
+        securityEventSource = null;
+      }
+      applyFinalScore(data.score, data.findings);
+    }
+
     if (data.type === 'error') {
-      securityEventSource.close();
-      securityEventSource = null;
+      receivedDone = true;
+      if (securityEventSource) {
+        securityEventSource.close();
+        securityEventSource = null;
+      }
       if (stopBtn) stopBtn.classList.add("hidden");
       if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan Security"; }
       statusEls.forEach(el => {
@@ -1879,17 +1934,37 @@ function startSecurityScan(url) {
     }
   };
 
-  securityEventSource.onerror = function() {
+  securityEventSource.onerror = async function() {
     if (securityEventSource) {
       securityEventSource.close();
       securityEventSource = null;
     }
-    if (stopBtn) stopBtn.classList.add("hidden");
-    if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan Security"; }
-    statusEls.forEach(el => {
-      el.textContent = "❌ Connection lost. (Security scanner requires a running backend server. Run 'npm start' locally).";
-      el.style.color = "var(--color-red)";
-    });
+    if (receivedDone || securityScanCancelled) return;
+
+    // Automatic JSON fallback when SSE streaming is interrupted by proxy/network
+    try {
+      statusEls.forEach(el => {
+        el.textContent = "⏳ Switching to direct security audit fallback...";
+        el.style.color = "var(--color-text-secondary)";
+      });
+      const jsonReport = await safeFetchJson(`/api/security?url=${encodeURIComponent(url)}&format=json&_t=${Date.now()}`);
+      if (securityScanCancelled) return;
+      tbodies.forEach(tb => tb.innerHTML = "");
+      (jsonReport.findings || []).forEach(appendFindingRow);
+      applyFinalScore(jsonReport.score, jsonReport.findings || []);
+    } catch (fallbackErr) {
+      if (securityScanCancelled) return;
+      if (stopBtn) stopBtn.classList.add("hidden");
+      if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan Security"; }
+      statusEls.forEach(el => {
+        el.textContent = `❌ Security scan failed: ${fallbackErr.message || "Connection error"}`;
+        el.style.color = "var(--color-red)";
+      });
+      scoreTexts.forEach(el => {
+        el.textContent = "Error";
+        el.style.color = "var(--color-red)";
+      });
+    }
   };
 }
 
@@ -2074,6 +2149,16 @@ async function runSingleW3c() {
   const results = document.getElementById("w3cResults");
   const btn = document.getElementById("w3cRunBtn");
   const stopBtn = document.getElementById("w3cStopBtn");
+  const allFilter = document.getElementById("singleW3cFilterAll");
+
+  if (allFilter) filterSingleW3c("all", allFilter);
+  document.querySelectorAll("#singleW3cCountTotal, #singleW3cCountErrors, #singleW3cCountWarnings").forEach(el => { el.textContent = "0"; });
+  const issuesBox = document.getElementById("singleW3cIssues");
+  if (issuesBox) issuesBox.innerHTML = "";
+  const badge = document.getElementById("singleW3cStatusBadge");
+  if (badge) { badge.textContent = "⏳ Validating"; badge.className = "status-badge"; }
+  const stText = document.getElementById("singleW3cStatusText");
+  if (stText) { stText.textContent = ""; }
 
   if (loader) loader.classList.remove("hidden");
   if (results) results.classList.add("hidden");
@@ -2115,6 +2200,9 @@ function filterSingleW3c(type, el) {
       }
     }
   });
+  if (typeof window.__refreshScrollReveals === "function") {
+    requestAnimationFrame(window.__refreshScrollReveals);
+  }
 }
 
 function runSingleSecurity() {

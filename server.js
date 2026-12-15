@@ -882,10 +882,19 @@ app.post("/api/accessibility2/report-pdf", async (req, res) => {
 // W3C Validation API
 app.get("/api/w3c", async (req, res) => {
   try {
-    const { url } = req.query;
+    let url = (req.query.url || "").trim();
 
     if (!url) {
       return res.status(400).json({ error: "URL required" });
+    }
+    if (!/^https?:\/\//i.test(url)) {
+      url = `https://${url}`;
+    }
+
+    try {
+      new URL(url);
+    } catch (_) {
+      return res.status(400).json({ error: "Invalid URL format provided" });
     }
 
     const cached = w3cCache.get(url);
@@ -894,40 +903,86 @@ app.get("/api/w3c", async (req, res) => {
       return res.json(cached);
     }
 
-    const apiUrl = `https://validator.w3.org/nu/?out=json&doc=${encodeURIComponent(url)}`;
-
-    const response = await fetch(apiUrl, {
-      agent: httpsAgent,
-      headers: {
-        "User-Agent": "Mozilla/5.0",
-        "Accept": "application/json"
-      }
-    });
-
-    const data = await response.json();
-
-    const errors = data.messages.filter(m => m.type === "error");
-    const warnings = data.messages.filter(m => m.type === "info");
-
-    const payload = {
-      summary: {
-        total: data.messages.length,
-        errors: errors.length,
-        warnings: warnings.length
-      },
-      issues: data.messages.map(m => ({
-        type: m.type,
-        message: m.message,
-        line: m.lastLine || "N/A",
-        extract: m.extract || ""
-      }))
+    const formatPayload = (messages, source = "w3c-nu") => {
+      const list = Array.isArray(messages) ? messages : [];
+      const errors = list.filter(m => m.type === "error" || m.type === "non-document-error");
+      const warnings = list.filter(m => m.type === "info");
+      return {
+        source,
+        summary: {
+          total: list.length,
+          errors: errors.length,
+          warnings: warnings.length
+        },
+        issues: list.map(m => ({
+          type: m.type === "non-document-error" ? "error" : (m.type || "info"),
+          subType: m.subType || (m.type === "info" ? "warning" : ""),
+          message: m.message || "Validation notice",
+          line: m.lastLine || m.firstLine || "N/A",
+          extract: m.extract || ""
+        }))
+      };
     };
+
+    const w3cHeaders = {
+      "User-Agent": "SiteAuditor360-HTMLValidator/1.0 (+https://siteauditor-360.pages.dev)",
+      "Accept": "application/json"
+    };
+
+    let payload = null;
+    try {
+      const apiUrl = `https://validator.w3.org/nu/?out=json&doc=${encodeURIComponent(url)}`;
+      const response = await fetch(apiUrl, {
+        agent: httpsAgent,
+        headers: w3cHeaders,
+        signal: AbortSignal.timeout(10000)
+      });
+      if (response.ok) {
+        const data = await response.json();
+        const msgs = Array.isArray(data.messages) ? data.messages : [];
+        const hasOnlyFetchError = msgs.length > 0 && msgs.every(m => m.type === "non-document-error");
+        if (!hasOnlyFetchError) {
+          payload = formatPayload(msgs, "w3c-nu");
+        }
+      }
+    } catch (_) {}
+
+    if (!payload) {
+      const pageResp = await fetch(url, {
+        redirect: "follow",
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+        },
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!pageResp.ok) {
+        throw new Error(`Target website returned HTTP ${pageResp.status}`);
+      }
+      const html = await pageResp.text();
+      if (!html || !html.trim()) {
+        throw new Error("Target website returned an empty HTML response");
+      }
+
+      const postResp = await fetch("https://validator.w3.org/nu/?out=json", {
+        method: "POST",
+        agent: httpsAgent,
+        headers: { ...w3cHeaders, "Content-Type": "text/html; charset=utf-8" },
+        body: html,
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!postResp.ok) {
+        throw new Error(`W3C validator responded with HTTP ${postResp.status}`);
+      }
+      const postData = await postResp.json();
+      payload = formatPayload(postData.messages, "w3c-nu-post");
+    }
 
     w3cCache.set(url, payload);
     res.json(payload);
 
   } catch (err) {
-    res.status(500).json({ error: "W3C validation failed" });
+    res.status(500).json({ error: err.message || "W3C validation failed" });
   }
 });
 
@@ -1580,40 +1635,64 @@ app.get("/api/crawl", async (req, res) => {
   }
 });
 
-// ─── SECURITY SCAN API (SSE STREAMING) ───
+// ─── SECURITY SCAN API (SSE STREAMING + JSON FALLBACK) ───
 app.get("/api/security", async (req, res) => {
-  const { url } = req.query;
-  if (!url) return res.status(400).json({ error: "URL is required" });
+  let url = (req.query.url || "").trim();
+  const wantsJson =
+    String(req.query.format || "").toLowerCase() === "json" ||
+    (String(req.headers.accept || "").includes("application/json") &&
+      !String(req.headers.accept || "").includes("text/event-stream"));
 
-  res.writeHead(200, {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
+  if (!url) return res.status(400).json({ error: "URL is required" });
+  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+
+  let targetUrl;
+  try {
+    targetUrl = new URL(url);
+  } catch (_) {
+    return res.status(400).json({ error: "Invalid URL provided" });
+  }
+
+  if (!wantsJson) {
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
       "Connection": "keep-alive"
-  });
+    });
+  }
 
   const sendEvent = (type, data) => {
-    try { res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`); } catch(_) {}
+    if (wantsJson) return;
+    try { res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`); } catch (_) {}
   };
 
   let report = { target: url, timestamp: new Date(), securityScore: 100, findings: [], metrics: {} };
+  const sseFindings = [];
 
   function addFinding(title, severity, source, data) {
     report.findings.push({ title, severity, source, data });
-    
+
     const penalties = { Critical: 15, High: 8, Medium: 4, Low: 1 };
     if (penalties[severity]) {
-      report.securityScore -= penalties[severity];
+      report.securityScore = Math.max(0, report.securityScore - penalties[severity]);
     }
-    
+
     let details = typeof data === "string" ? data : JSON.stringify(data).substring(0, 100) + "...";
-    sendEvent('finding', { name: `[${source}] ${title}`, severity, details, currentScore: Math.max(0, report.securityScore) });
+    const item = { name: `[${source}] ${title}`, severity, details, currentScore: Math.max(0, report.securityScore) };
+    sseFindings.push(item);
+    sendEvent("finding", item);
   }
 
   try {
-    const targetUrl = new URL(url);
     const hostname = targetUrl.hostname;
-    
-    sendEvent('status', { message: "Executing dynamic parallel security audits..." });
+
+    sendEvent("status", { message: "Executing dynamic parallel security audits..." });
+
+    if (targetUrl.protocol === "https:") {
+      addFinding("HTTPS Active & Enforced", "Info", "Transport", "Site is accessed over a TLS-encrypted HTTPS channel.");
+    } else {
+      addFinding("Plaintext HTTP Protocol", "Critical", "Transport", "Traffic is transmitted unencrypted over HTTP.");
+    }
 
     // 1. IP RESOLUTION & SHODAN INTEL
     const runNetworkIntel = async () => {
@@ -1622,12 +1701,16 @@ app.get("/api/security", async (req, res) => {
         const dns = await import("dns/promises");
         const lookup = await dns.lookup(hostname);
         address = lookup.address;
-        const geo = await axios.get(`http://ip-api.com/json/${address}`, { timeout: 4000, httpAgent });
-        if (geo.data && geo.data.status === "success") {
-          addFinding("Geographic Intel", "Info", "IP-API Routing", `Host bounds locally to ${geo.data.country}, ISP: ${geo.data.isp}. IP: ${address}`);
+        try {
+          const geo = await axios.get(`http://ip-api.com/json/${address}`, { timeout: 3500, httpAgent });
+          if (geo.data && geo.data.status === "success") {
+            addFinding("Geographic Intel", "Info", "IP-API Routing", `Host resolves to ${address} (${geo.data.country}, ISP: ${geo.data.isp}).`);
+          }
+        } catch (_) {
+          addFinding("Resolved Host IP", "Info", "DNS Intelligence", `Hostname ${hostname} resolves to ${address}.`);
         }
-      } catch(e) {
-        addFinding("DNS Warning", "Low", "IP-API Routing", "Could not resolve geographic location of host.");
+      } catch (e) {
+        addFinding("DNS Warning", "Low", "DNS Intelligence", "Could not resolve host IP address.");
       }
 
       if (address) {
@@ -1643,14 +1726,14 @@ app.get("/api/security", async (req, res) => {
             if (vulns && vulns.length > 0) {
               addFinding("Active CVE Definitions", "Critical", "Shodan Platform", `CRITICAL: Mapped ${vulns.length} vulnerabilities. Examples: ${vulns.slice(0, 5).join(", ")}`);
             } else {
-              addFinding("CVE Analysis Clean", "Info", "Shodan Platform", "Zero active hardware/service CVEs mapped to this IP address globally.");
+              addFinding("CVE Analysis Clean", "Info", "Shodan Platform", "Zero active hardware/service CVEs mapped to this IP address.");
             }
           }
-        } catch(e) {
+        } catch (e) {
           if (e.response && e.response.status === 404) {
-            addFinding("Shodan Intelligence", "Info", "Shodan Platform", "Target IP is currently completely dark locally to the core Shodan scraping engine.");
+            addFinding("Shodan Intelligence", "Info", "Shodan Platform", `IP ${address} has no exposed services or CVEs indexed in Shodan InternetDB.`);
           } else {
-            addFinding("Shodan Error", "Low", "Shodan Platform", e.message);
+            addFinding("Shodan Notice", "Low", "Shodan Platform", e.message);
           }
         }
       }
@@ -1659,57 +1742,75 @@ app.get("/api/security", async (req, res) => {
     // 2. LIVE HTTP HEADERS
     const runLiveHeaders = async () => {
       try {
-        const resData = await axios.get(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, timeout: 6000, httpAgent, httpsAgent });
-        const headers = resData.headers;
-        const required = ["content-security-policy", "strict-transport-security", "x-frame-options", "x-content-type-options"];
-        let missingList = [];
-        required.forEach(h => {
-          if (!headers[h]) missingList.push(h);
+        const resData = await axios.get(url, {
+          headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+          timeout: 6000,
+          httpAgent,
+          httpsAgent,
+          validateStatus: () => true
         });
+        const headers = resData.headers || {};
+        const required = ["content-security-policy", "strict-transport-security", "x-frame-options", "x-content-type-options"];
+        const missingList = required.filter(h => !headers[h]);
         if (missingList.length > 0) {
           addFinding("Missing Best-Practice Headers", "High", "Live Header Evaluation", `The target fails to enforce: ${missingList.join(", ")}`);
         } else {
           addFinding("Strong Headers Enforced", "Info", "Live Header Evaluation", "All fundamental Application Security directives correctly deployed.");
         }
-      } catch(e) {
-        addFinding("Live Checks Blocked", "Low", "Live Header Evaluation", e.message);
+        if (headers["referrer-policy"]) {
+          addFinding("Referrer-Policy Configured", "Info", "Privacy", `Referrer leakage restricted via: ${headers["referrer-policy"]}`);
+        }
+        if (headers["x-powered-by"]) {
+          addFinding("X-Powered-By Header Present", "Low", "Information Disclosure", `Reveals backend stack: ${headers["x-powered-by"]}`);
+        }
+      } catch (e) {
+        addFinding("Live Checks Notice", "Medium", "Live Header Evaluation", e.message);
       }
     };
 
     // 3. QUALYS SSL LABS
     const runSslLabs = async () => {
+      if (targetUrl.protocol !== "https:") return;
       try {
-        const ssl = await axios.get(`https://api.ssllabs.com/api/v3/analyze?host=${hostname}&fromCache=on&maxAge=48`, { timeout: 6000, httpsAgent });
+        const ssl = await axios.get(`https://api.ssllabs.com/api/v3/analyze?host=${hostname}&fromCache=on&maxAge=48`, { timeout: 5000, httpsAgent });
         report.metrics.ssl = ssl.data;
         if (ssl.data && ssl.data.endpoints && ssl.data.endpoints.length > 0) {
           const grade = ssl.data.endpoints[0].grade;
           if (grade) {
-            addFinding("Verified TLS Integrity", grade.includes("A") ? "Info" : "High", "Qualys SSL Labs", `Qualys assigned a definitive [${grade}] TLS rating.`);
+            addFinding("Verified TLS Integrity", grade.includes("A") ? "Info" : "High", "Qualys SSL Labs", `Qualys assigned a [${grade}] TLS rating.`);
           } else {
-            addFinding("SSL Status Pending", "Low", "Qualys SSL Labs", "Target is in deep assessment. Check ssllabs.com natively.");
+            addFinding("SSL Status Pending", "Info", "Qualys SSL Labs", "Target TLS assessment is pending on Qualys SSL Labs.");
           }
         } else {
-          addFinding("No Cached Assessment", "Low", "Qualys SSL Labs", "Target requires extensive raw cryptographic inspection (cache missed).");
+          addFinding("Cached Assessment Pending", "Info", "Qualys SSL Labs", "Target TLS assessment requires fresh cryptographic inspection.");
         }
-      } catch(e) {
-        addFinding("SSL Labs Failure", "Low", "Qualys SSL Labs", e.message);
+      } catch (e) {
+        addFinding("SSL Labs Notice", "Info", "Qualys SSL Labs", "Qualys SSL Labs cache unavailable at the moment.");
       }
     };
 
     await Promise.allSettled([runNetworkIntel(), runLiveHeaders(), runSslLabs()]);
 
-    // Risk Calculation (PRO Engine)
     if (report.securityScore < 0) report.securityScore = 0;
     report.risk = report.securityScore > 85 ? "Low" : report.securityScore > 65 ? "Medium" : "High";
 
-    await fs.promises.mkdir("outputs", { recursive: true });
-    await fs.promises.writeFile("outputs/security-report.json", JSON.stringify(report, null, 2));
+    try {
+      await fs.promises.mkdir("outputs", { recursive: true });
+      await fs.promises.writeFile("outputs/security-report.json", JSON.stringify(report, null, 2));
+    } catch (_) {}
 
-    sendEvent('status', { message: "Dynamic Security Audit Complete." });
-    sendEvent('done', { score: report.securityScore, findings: report.findings, risk: report.risk });
+    if (wantsJson) {
+      return res.json({ type: "done", score: report.securityScore, findings: sseFindings, risk: report.risk });
+    }
+
+    sendEvent("status", { message: "Dynamic Security Audit Complete." });
+    sendEvent("done", { score: report.securityScore, findings: sseFindings, risk: report.risk });
     res.end();
   } catch (err) {
-    sendEvent('error', { message: err.message });
+    if (wantsJson) {
+      return res.status(500).json({ error: err.message || "Security scan failed" });
+    }
+    sendEvent("error", { message: err.message });
     res.end();
   }
 });

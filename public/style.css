@@ -1350,10 +1350,20 @@ h1, h2, h3, h4, h5, h6 {
   border: 1px solid var(--color-border);
   border-left: 4px solid var(--color-blue);
   box-shadow: var(--shadow-sm);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
-.w3c-item-error { border-left-color: var(--color-red); }
-.w3c-item-warning { border-left-color: var(--color-orange); }
+.w3c-card p {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.w3c-item-error,
+.w3c-item-non-document-error { border-left-color: var(--color-red); }
+.w3c-item-warning,
+.w3c-item-info { border-left-color: var(--color-orange); }
 
 /* W3C Validator & Accordion */
 .accordion-section {
@@ -4366,14 +4376,40 @@ button.btn-stop:active {
 }
 
 /* W3C & Security in Dark Mode */
-[data-theme="dark"] .w3c-item {
+[data-theme="dark"] .w3c-item,
+[data-theme="dark"] .w3c-card {
   background: #111827 !important;
   border-color: #1f2a3e !important;
+  color: #f3f4f6 !important;
 }
-[data-theme="dark"] .w3c-extract {
+[data-theme="dark"] .w3c-card.w3c-item-error,
+[data-theme="dark"] .w3c-card.w3c-item-non-document-error {
+  border-left-color: #ef4444 !important;
+}
+[data-theme="dark"] .w3c-card.w3c-item-warning,
+[data-theme="dark"] .w3c-card.w3c-item-info {
+  border-left-color: #f59e0b !important;
+}
+[data-theme="dark"] .w3c-extract,
+[data-theme="dark"] .w3c-card pre {
   background: #0d131f !important;
-  color: #f87171 !important;
+  color: #fca5a5 !important;
   border-color: #2e1818 !important;
+}
+[data-theme="dark"] .w3c-filter-label {
+  background: #162032 !important;
+  border-color: #1f2a3e !important;
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .w3c-filter-label.active {
+  background: rgba(59, 130, 246, 0.16) !important;
+  border-color: #3b82f6 !important;
+  color: #60a5fa !important;
+}
+[data-theme="dark"] .status-badge {
+  background: #162032 !important;
+  border-color: #1f2a3e !important;
+  color: #e2e8f0 !important;
 }
 
 [data-theme="dark"] .sec-card {
