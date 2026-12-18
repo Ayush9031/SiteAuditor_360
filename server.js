@@ -1779,13 +1779,13 @@ app.get("/api/security", async (req, res) => {
           if (grade) {
             addFinding("Verified TLS Integrity", grade.includes("A") ? "Info" : "High", "Qualys SSL Labs", `Qualys assigned a [${grade}] TLS rating.`);
           } else {
-            addFinding("SSL Status Pending", "Info", "Qualys SSL Labs", "Target TLS assessment is pending on Qualys SSL Labs.");
+            addFinding("Cached Assessment Pending", "Info", "Qualys SSL Labs", "Qualys SSL Labs does not have a cached grade for this host yet.");
           }
         } else {
-          addFinding("Cached Assessment Pending", "Info", "Qualys SSL Labs", "Target TLS assessment requires fresh cryptographic inspection.");
+          addFinding("Cached Assessment Pending", "Info", "Qualys SSL Labs", "Qualys SSL Labs returned no cached endpoint grade; external check is pending.");
         }
       } catch (e) {
-        addFinding("SSL Labs Notice", "Info", "Qualys SSL Labs", "Qualys SSL Labs cache unavailable at the moment.");
+        addFinding("SSL Labs Unavailable", "Info", "Qualys SSL Labs", "Qualys SSL Labs did not respond in time; external TLS grade could not be checked.");
       }
     };
 

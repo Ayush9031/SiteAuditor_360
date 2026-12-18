@@ -208,11 +208,11 @@ function stopSinglePagespeed() {
   const stopBtn = document.getElementById("pagespeedStopBtn");
   if (stopBtn) stopBtn.classList.add("hidden");
   const btn = document.getElementById("pagespeedRunBtn");
-  if (btn) { btn.disabled = false; btn.textContent = "Analyze PageSpeed"; }
+  if (btn) { btn.disabled = false; btn.textContent = "Check Page Speed"; }
   const mobileStatus = document.getElementById("singleMobileStatus");
   const desktopStatus = document.getElementById("singleDesktopStatus");
-  if (mobileStatus) { mobileStatus.textContent = "⏹ Halted"; mobileStatus.style.color = "var(--color-orange)"; }
-  if (desktopStatus) { desktopStatus.textContent = "⏹ Halted"; desktopStatus.style.color = "var(--color-orange)"; }
+  if (mobileStatus) { mobileStatus.textContent = "Stopped"; mobileStatus.style.color = "var(--color-orange)"; }
+  if (desktopStatus) { desktopStatus.textContent = "Stopped"; desktopStatus.style.color = "var(--color-orange)"; }
 }
 
 function stopSingleDeadlinks() {
@@ -221,12 +221,12 @@ function stopSingleDeadlinks() {
     eventSource = null;
   }
   const btn = document.getElementById("deadlinksRunBtn");
-  if (btn) { btn.disabled = false; btn.textContent = "Crawl Links"; }
+  if (btn) { btn.disabled = false; btn.textContent = "Check Links"; }
   const stopBtn = document.getElementById("deadlinksStopBtn");
   if (stopBtn) stopBtn.classList.add("hidden");
   const statusEls = [document.getElementById("crawlerStatusText"), document.getElementById("singleCrawlerStatusText")].filter(Boolean);
   statusEls.forEach(el => {
-    el.textContent = "⏹ Crawl stopped by user.";
+    el.textContent = "Link check stopped.";
     el.style.color = "var(--color-orange)";
     el.style.animation = "none";
   });
@@ -242,7 +242,7 @@ function stopSingleA11yClassic() {
   const stopBtn = document.getElementById("a11yClassicStopBtn");
   if (stopBtn) stopBtn.classList.add("hidden");
   const btn = document.getElementById("a11yClassicRunBtn");
-  if (btn) { btn.disabled = false; btn.textContent = "Analyze Accessibility"; }
+  if (btn) { btn.disabled = false; btn.textContent = "Run Accessibility Audit"; }
 }
 
 function stopSingleW3c() {
@@ -255,9 +255,9 @@ function stopSingleW3c() {
   const stopBtn = document.getElementById("w3cStopBtn");
   if (stopBtn) stopBtn.classList.add("hidden");
   const btn = document.getElementById("w3cRunBtn");
-  if (btn) { btn.disabled = false; btn.textContent = "Validate Markup"; }
+  if (btn) { btn.disabled = false; btn.textContent = "Validate HTML"; }
   const statusBadges = [document.getElementById("w3cStatusBadge"), document.getElementById("singleW3cStatusBadge")].filter(Boolean);
-  statusBadges.forEach(el => { el.textContent = "⏹ Stopped"; el.className = "status-badge"; });
+  statusBadges.forEach(el => { el.textContent = "Stopped"; el.className = "status-badge"; });
 }
 
 function stopSingleSecurity() {
@@ -267,12 +267,12 @@ function stopSingleSecurity() {
     securityEventSource = null;
   }
   const btn = document.getElementById("securityRunBtn");
-  if (btn) { btn.disabled = false; btn.textContent = "Scan Security"; }
+  if (btn) { btn.disabled = false; btn.textContent = "Start Security Scan"; }
   const stopBtn = document.getElementById("securityStopBtn");
   if (stopBtn) stopBtn.classList.add("hidden");
   const statusEls = [document.getElementById("securityStatusText"), document.getElementById("singleSecurityStatusText")].filter(Boolean);
   statusEls.forEach(el => {
-    el.textContent = "⏹ Security scan stopped by user.";
+    el.textContent = "Security scan stopped.";
     el.style.color = "var(--color-orange)";
   });
 }
@@ -287,12 +287,12 @@ function stopAccessibilityTest2() {
   const stopBtn = document.getElementById("a11y2StopBtn");
   if (stopBtn) stopBtn.classList.add("hidden");
   const runBtn = document.getElementById("a11y2RunBtn");
-  if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Run Accessibility Test"; }
+  if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Run WCAG Audit"; }
   const errorBanner = document.getElementById("a11y2Error");
   if (errorBanner) {
     errorBanner.classList.remove("hidden");
     const errMsg = document.getElementById("a11y2ErrorMsg");
-    if (errMsg) errMsg.textContent = "Accessibility test stopped by user.";
+    if (errMsg) errMsg.textContent = "Accessibility audit stopped.";
   }
 }
 
@@ -306,14 +306,14 @@ function stopSecurityHeadersScan() {
   const stopBtn = document.getElementById("secHeadersStopBtn");
   if (stopBtn) stopBtn.classList.add("hidden");
   const runBtn = document.getElementById("secHeadersRunBtn");
-  if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan"; }
+  if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Check Headers"; }
   const errorBanner = document.getElementById("secHeadersError");
   if (errorBanner) {
     errorBanner.classList.remove("hidden");
     const errMsg = document.getElementById("secErrorMsg");
-    if (errMsg) errMsg.textContent = "Security headers scan stopped by user.";
+    if (errMsg) errMsg.textContent = "Security headers check stopped.";
     const errTitle = document.getElementById("secErrorTitle");
-    if (errTitle) errTitle.textContent = "Scan Halted";
+    if (errTitle) errTitle.textContent = "Check Stopped";
   }
 }
 
@@ -329,7 +329,7 @@ function stopSingleSeo() {
   const runBtn = document.getElementById("btnRunSeo");
   if (runBtn) {
     runBtn.disabled = false;
-    runBtn.innerHTML = '<span>Run SEO Audit</span><svg class="btn-arrow" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
+    runBtn.innerHTML = '<span>Start SEO Audit</span><svg class="btn-arrow" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
   }
 }
 
@@ -968,14 +968,14 @@ function startCrawler(url) {
       const deadlinksStopBtn = document.getElementById("deadlinksStopBtn");
       if (deadlinksStopBtn) deadlinksStopBtn.classList.add("hidden");
       const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
-      if (deadlinksRunBtn) { deadlinksRunBtn.disabled = false; deadlinksRunBtn.textContent = "Crawl Links"; }
+      if (deadlinksRunBtn) { deadlinksRunBtn.disabled = false; deadlinksRunBtn.textContent = "Check Links"; }
       statusEls.forEach(el => {
-        el.textContent = "✅ Crawl Complete — " + data.totalChecked + " links checked, " + data.brokenFound + " broken";
+        el.textContent = "Link check complete — " + data.totalChecked + " links checked, " + data.brokenFound + " broken";
         el.style.color = "var(--color-green)";
         el.style.animation = "none";
       });
       queuedEls.forEach(el => el.textContent = "0");
-      currentUrlEls.forEach(el => el.textContent = "Done");
+      currentUrlEls.forEach(el => el.textContent = "Complete");
     }
 
     if (data.type === 'error') {
@@ -983,9 +983,9 @@ function startCrawler(url) {
       const deadlinksStopBtn = document.getElementById("deadlinksStopBtn");
       if (deadlinksStopBtn) deadlinksStopBtn.classList.add("hidden");
       const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
-      if (deadlinksRunBtn) { deadlinksRunBtn.disabled = false; deadlinksRunBtn.textContent = "Crawl Links"; }
+      if (deadlinksRunBtn) { deadlinksRunBtn.disabled = false; deadlinksRunBtn.textContent = "Check Links"; }
       statusEls.forEach(el => {
-        el.textContent = `❌ Crawl Error: ${data.message}`;
+        el.textContent = `Link check error: ${data.message}`;
         el.style.color = "var(--color-red)";
         el.style.animation = "none";
       });
@@ -997,9 +997,9 @@ function startCrawler(url) {
     const deadlinksStopBtn = document.getElementById("deadlinksStopBtn");
     if (deadlinksStopBtn) deadlinksStopBtn.classList.add("hidden");
     const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
-    if (deadlinksRunBtn) { deadlinksRunBtn.disabled = false; deadlinksRunBtn.textContent = "Crawl Links"; }
+    if (deadlinksRunBtn) { deadlinksRunBtn.disabled = false; deadlinksRunBtn.textContent = "Check Links"; }
     statusEls.forEach(el => {
-      el.textContent = "❌ Crawler requires Node.js server (npm start).";
+      el.textContent = "Could not connect to the link crawler service. Please try again.";
       el.style.color = "var(--color-red)";
       el.style.animation = "none";
     });
@@ -1869,9 +1869,9 @@ function startSecurityScan(url) {
   function applyFinalScore(finalScore, findingsList) {
     const safeScore = Math.max(0, Math.min(100, Number(finalScore ?? 0)));
     if (stopBtn) stopBtn.classList.add("hidden");
-    if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan Security"; }
+    if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Start Security Scan"; }
     statusEls.forEach(el => {
-      el.textContent = "✅ Scan Complete.";
+      el.textContent = "Security scan complete.";
       el.style.color = "var(--color-green)";
     });
     scoreTexts.forEach(el => {
@@ -1882,7 +1882,7 @@ function startSecurityScan(url) {
     });
     if (Array.isArray(findingsList) && findingsList.length === 0) {
       empties.forEach(el => {
-        el.textContent = "No vulnerabilities found! 🎉";
+        el.textContent = "No security issues found in the checks performed.";
         el.style.display = "block";
       });
     }
@@ -1926,9 +1926,9 @@ function startSecurityScan(url) {
         securityEventSource = null;
       }
       if (stopBtn) stopBtn.classList.add("hidden");
-      if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan Security"; }
+      if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Start Security Scan"; }
       statusEls.forEach(el => {
-        el.textContent = "❌ Error: " + data.message;
+        el.textContent = "Error: " + data.message;
         el.style.color = "var(--color-red)";
       });
     }
@@ -1944,7 +1944,7 @@ function startSecurityScan(url) {
     // Automatic JSON fallback when SSE streaming is interrupted by proxy/network
     try {
       statusEls.forEach(el => {
-        el.textContent = "⏳ Switching to direct security audit fallback...";
+        el.textContent = "Switching to direct security check...";
         el.style.color = "var(--color-text-secondary)";
       });
       const jsonReport = await safeFetchJson(`/api/security?url=${encodeURIComponent(url)}&format=json&_t=${Date.now()}`);
@@ -1955,9 +1955,9 @@ function startSecurityScan(url) {
     } catch (fallbackErr) {
       if (securityScanCancelled) return;
       if (stopBtn) stopBtn.classList.add("hidden");
-      if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Scan Security"; }
+      if (runBtn) { runBtn.disabled = false; runBtn.textContent = "Start Security Scan"; }
       statusEls.forEach(el => {
-        el.textContent = `❌ Security scan failed: ${fallbackErr.message || "Connection error"}`;
+        el.textContent = `Security scan failed: ${fallbackErr.message || "Could not reach target host."}`;
         el.style.color = "var(--color-red)";
       });
       scoreTexts.forEach(el => {
@@ -1975,7 +1975,7 @@ function startSecurityScan(url) {
 async function runSinglePagespeed() {
   let url = document.getElementById("pagespeedUrlInput")?.value.trim();
   if (!url) {
-    alert("Please enter a website URL to audit PageSpeed.");
+    alert("Enter a website URL to check PageSpeed.");
     return;
   }
   if (!/^https?:\/\//i.test(url)) {
@@ -1993,7 +1993,7 @@ async function runSinglePagespeed() {
   if (results) results.classList.add("hidden");
   if (btn) {
     btn.disabled = true;
-    btn.textContent = "Analyzing...";
+    btn.textContent = "Checking...";
   }
   if (stopBtn) stopBtn.classList.remove("hidden");
 
@@ -2002,8 +2002,8 @@ async function runSinglePagespeed() {
 
   const mobileStatus = document.getElementById("singleMobileStatus");
   const desktopStatus = document.getElementById("singleDesktopStatus");
-  if (mobileStatus) { mobileStatus.textContent = "⏳ Scanning..."; mobileStatus.style.color = "var(--color-blue)"; }
-  if (desktopStatus) { desktopStatus.textContent = "⏳ Waiting..."; desktopStatus.style.color = "var(--color-blue)"; }
+  if (mobileStatus) { mobileStatus.textContent = "Checking..."; mobileStatus.style.color = "var(--color-blue)"; }
+  if (desktopStatus) { desktopStatus.textContent = "Waiting..."; desktopStatus.style.color = "var(--color-blue)"; }
 
   pagespeedAbortController = new AbortController();
 
@@ -2019,7 +2019,7 @@ async function runSinglePagespeed() {
     if (results) results.classList.remove("hidden");
     if (btn) {
       btn.disabled = false;
-      btn.textContent = "Analyze PageSpeed";
+      btn.textContent = "Check Page Speed";
     }
   }
 }
@@ -2027,7 +2027,7 @@ async function runSinglePagespeed() {
 function runSingleDeadlinks() {
   let url = document.getElementById("deadlinksUrlInput")?.value.trim();
   if (!url) {
-    alert("Please enter a website URL to crawl links.");
+    alert("Enter a website URL to check links.");
     return;
   }
   if (!/^https?:\/\//i.test(url)) {
@@ -2050,7 +2050,7 @@ function runSingleDeadlinks() {
   const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
   if (deadlinksRunBtn) {
     deadlinksRunBtn.disabled = true;
-    deadlinksRunBtn.textContent = "Crawling...";
+    deadlinksRunBtn.textContent = "Checking...";
   }
 
   // Reset crawler UI
@@ -2066,7 +2066,7 @@ function runSingleDeadlinks() {
   if (singleBroken) singleBroken.textContent = "0";
   const singleStatus = document.getElementById("singleCrawlerStatusText");
   if (singleStatus) {
-    singleStatus.textContent = "🕷️ Crawling in progress...";
+    singleStatus.textContent = "Crawling links...";
     singleStatus.style.color = "var(--color-blue)";
     singleStatus.style.animation = "pulse 1.5s infinite";
   }
@@ -2095,7 +2095,7 @@ function runSingleDeadlinks() {
 async function runSingleA11yClassic() {
   let url = document.getElementById("a11yClassicUrlInput")?.value.trim();
   if (!url) {
-    alert("Please enter a website URL to audit accessibility.");
+    alert("Enter a website URL to run the accessibility audit.");
     return;
   }
   if (!/^https?:\/\//i.test(url)) {
@@ -2113,7 +2113,7 @@ async function runSingleA11yClassic() {
   if (results) results.classList.add("hidden");
   if (btn) {
     btn.disabled = true;
-    btn.textContent = "Auditing...";
+    btn.textContent = "Checking...";
   }
   if (stopBtn) stopBtn.classList.remove("hidden");
 
@@ -2128,7 +2128,7 @@ async function runSingleA11yClassic() {
     if (results) results.classList.remove("hidden");
     if (btn) {
       btn.disabled = false;
-      btn.textContent = "Analyze Accessibility";
+      btn.textContent = "Run Accessibility Audit";
     }
   }
 }
@@ -2136,7 +2136,7 @@ async function runSingleA11yClassic() {
 async function runSingleW3c() {
   let url = document.getElementById("w3cUrlInput")?.value.trim();
   if (!url) {
-    alert("Please enter a website URL to validate HTML markup.");
+    alert("Enter a website URL to validate its HTML.");
     return;
   }
   if (!/^https?:\/\//i.test(url)) {
@@ -2179,7 +2179,7 @@ async function runSingleW3c() {
     if (results) results.classList.remove("hidden");
     if (btn) {
       btn.disabled = false;
-      btn.textContent = "Validate Markup";
+      btn.textContent = "Validate HTML";
     }
   }
 }
@@ -2208,7 +2208,7 @@ function filterSingleW3c(type, el) {
 function runSingleSecurity() {
   let url = document.getElementById("securityUrlInput")?.value.trim();
   if (!url) {
-    alert("Please enter a website URL to scan security.");
+    alert("Enter a website URL to run a security scan.");
     return;
   }
   if (!/^https?:\/\//i.test(url)) {
@@ -2614,7 +2614,7 @@ if (typeof window !== "undefined") {
 async function runAccessibilityTest2() {
   let url = document.getElementById("a11y2UrlInput").value.trim();
   if (!url) {
-    alert("Please enter a website URL to test.");
+    alert("Enter a website URL to run the WCAG audit.");
     return;
   }
 
@@ -2635,7 +2635,7 @@ async function runAccessibilityTest2() {
   results.classList.add("hidden");
   errorBanner.classList.add("hidden");
   runBtn.disabled = true;
-  runBtn.textContent = "Scanning...";
+  runBtn.textContent = "Checking...";
   if (stopBtn) stopBtn.classList.remove("hidden");
 
   // Progressive Step Simulation
@@ -2699,18 +2699,18 @@ async function runAccessibilityTest2() {
     const errorTitle = document.getElementById("a11y2ErrorTitle");
     const errorMsg = document.getElementById("a11y2ErrorMsg");
     if (err.name === 'AbortError' || a11y2AbortController?.signal?.aborted) {
-      if (errorTitle) errorTitle.textContent = "Test Stopped";
-      if (errorMsg) errorMsg.textContent = "Accessibility test stopped by user.";
+      if (errorTitle) errorTitle.textContent = "Audit Stopped";
+      if (errorMsg) errorMsg.textContent = "Accessibility audit stopped.";
     } else {
-      if (errorTitle) errorTitle.textContent = "Scan Failed";
-      if (errorMsg) errorMsg.textContent = err.message || "An unexpected error occurred.";
+      if (errorTitle) errorTitle.textContent = "Audit Failed";
+      if (errorMsg) errorMsg.textContent = err.message || "Could not complete the accessibility audit. Check that the URL is public and try again.";
     }
     console.error("A11y2 Scan Error:", err);
   } finally {
     if (stopBtn) stopBtn.classList.add("hidden");
     a11y2AbortController = null;
     runBtn.disabled = false;
-    runBtn.textContent = "Run Accessibility Test";
+    runBtn.textContent = "Run WCAG Audit";
   }
 }
 
@@ -3063,7 +3063,7 @@ let currentSecHeadersReport = null;
 async function runSecurityHeadersScan() {
   let url = document.getElementById("secHeadersUrlInput").value.trim();
   if (!url) {
-    alert("Please enter a website URL to scan.");
+    alert("Enter a website URL to check security headers.");
     return;
   }
 
@@ -3086,7 +3086,7 @@ async function runSecurityHeadersScan() {
   results.classList.add("hidden");
   errorBanner.classList.add("hidden");
   runBtn.disabled = true;
-  runBtn.textContent = "Scanning...";
+  runBtn.textContent = "Checking...";
   if (stopBtn) stopBtn.classList.remove("hidden");
 
   secHeadersAbortController = new AbortController();
@@ -3114,17 +3114,17 @@ async function runSecurityHeadersScan() {
     const errorTitle = document.getElementById("secErrorTitle");
     const errorMsg = document.getElementById("secErrorMsg");
     if (err.name === 'AbortError' || secHeadersAbortController?.signal?.aborted) {
-      if (errorTitle) errorTitle.textContent = "Scan Halted";
-      if (errorMsg) errorMsg.textContent = "Security headers scan stopped by user.";
+      if (errorTitle) errorTitle.textContent = "Check Stopped";
+      if (errorMsg) errorMsg.textContent = "Security headers check stopped.";
     } else {
-      if (errorTitle) errorTitle.textContent = "Security Headers Scan Failed";
-      if (errorMsg) errorMsg.textContent = err.message || "An unexpected error occurred.";
+      if (errorTitle) errorTitle.textContent = "Unable to Check Security Headers";
+      if (errorMsg) errorMsg.textContent = err.message || "Could not connect to the target URL.";
     }
   } finally {
     if (stopBtn) stopBtn.classList.add("hidden");
     secHeadersAbortController = null;
     runBtn.disabled = false;
-    runBtn.textContent = "Scan";
+    runBtn.textContent = "Check Headers";
   }
 }
 
@@ -3326,7 +3326,7 @@ async function runSingleSeo() {
     if (loader) loader.classList.add("hidden");
     if (runBtn) {
       runBtn.disabled = false;
-      runBtn.innerHTML = '<span>Run SEO Audit</span><svg class="btn-arrow" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
+      runBtn.innerHTML = '<span>Start SEO Audit</span><svg class="btn-arrow" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
     }
   }
 }
@@ -3831,7 +3831,7 @@ function initImageExtractorModule() {
 
   if (btnLoader) btnLoader.classList.add('hidden');
   if (btnCancel) btnCancel.classList.add('hidden');
-  if (btnLabel) btnLabel.textContent = 'Launch Audit';
+  if (btnLabel) btnLabel.textContent = 'Extract Images';
 
   if (advToggle && advPanel) {
     advToggle.addEventListener('click', () => {
@@ -3955,14 +3955,14 @@ function initImageExtractorModule() {
       ieActiveEventSource = null;
     }
     if (btnLoader) btnLoader.classList.add('hidden');
-    if (btnLabel) btnLabel.textContent = 'Launch Audit';
+    if (btnLabel) btnLabel.textContent = 'Extract Images';
     if (btnCancel) btnCancel.classList.add('hidden');
     const scanStatus = document.getElementById('ieScanStatus');
     if (scanStatus) {
       if (isSuccess || ieImagesData.length > 0) {
-        scanStatus.textContent = 'Audit complete.';
+        scanStatus.textContent = 'Image extraction complete.';
       } else {
-        scanStatus.textContent = 'Scan halted.';
+        scanStatus.textContent = 'Extraction stopped.';
       }
     }
     if (!isSuccess && ieImagesData.length === 0) {

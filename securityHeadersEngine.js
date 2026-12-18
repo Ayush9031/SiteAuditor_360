@@ -11,43 +11,43 @@ const CORE_HEADERS = [
     key: 'referrer-policy',
     displayName: 'Referrer Policy',
     headerName: 'Referrer-Policy',
-    description: 'Referrer Policy is a new header that allows a site to control how much information the browser includes with navigations away from a document and should be set by all sites.',
-    missingText: 'Referrer Policy is a new header that allows a site to control how much information the browser includes with navigations away from a document and should be set by all sites.'
+    description: 'Referrer-Policy controls how much URL information the browser sends when someone clicks a link to another site.',
+    missingText: 'This header is not set. Without Referrer-Policy, browsers may share full page URLs (including query parameters) with external sites. Add: Referrer-Policy: strict-origin-when-cross-origin'
   },
   {
     key: 'strict-transport-security',
     displayName: 'Strict Transport Security',
     headerName: 'Strict-Transport-Security',
-    description: 'HTTP Strict Transport Security is an excellent feature to support on your site and strengthens your implementation of TLS by getting the User Agent to enforce the use of HTTPS.',
-    missingText: 'HTTP Strict Transport Security is an excellent feature to support on your site and strengthens your implementation of TLS by getting the User Agent to enforce the use of HTTPS.'
+    description: 'Strict-Transport-Security (HSTS) tells browsers to connect only over HTTPS, preventing insecure HTTP downgrade attacks.',
+    missingText: 'HSTS is missing from your HTTPS responses, which leaves first-time visitors open to protocol downgrade attempts. Add: Strict-Transport-Security: max-age=31536000; includeSubDomains'
   },
   {
     key: 'x-content-type-options',
     displayName: 'X Content Type Options',
     headerName: 'X-Content-Type-Options',
-    description: "X-Content-Type-Options stops a browser from trying to MIME-sniff the content type and forces it to stick with the declared content-type. The only valid value for this header is 'X-Content-Type-Options: nosniff'.",
-    missingText: "X-Content-Type-Options stops a browser from trying to MIME-sniff the content type and forces it to stick with the declared content-type. The only valid value for this header is 'X-Content-Type-Options: nosniff'."
+    description: "X-Content-Type-Options prevents browsers from guessing (MIME-sniffing) file types and forces them to follow the server's Content-Type header.",
+    missingText: "X-Content-Type-Options is missing. Browsers may try to interpret uploaded or static files as executable scripts. Add: X-Content-Type-Options: nosniff"
   },
   {
     key: 'x-frame-options',
     displayName: 'X Frame Options',
     headerName: 'X-Frame-Options',
-    description: 'X-Frame-Options tells the browser whether you want to allow your site to be framed or not. By preventing a browser from framing your site you can defend against attacks like clickjacking.',
-    missingText: 'X-Frame-Options tells the browser whether you want to allow your site to be framed or not. By preventing a browser from framing your site you can defend against attacks like clickjacking.'
+    description: 'X-Frame-Options controls whether other websites can embed your pages inside an iframe, helping protect against clickjacking.',
+    missingText: 'X-Frame-Options is missing, so other sites may be able to embed your pages in hidden frames for clickjacking. Add: X-Frame-Options: SAMEORIGIN (or configure CSP frame-ancestors).'
   },
   {
     key: 'content-security-policy',
     displayName: 'Content Security Policy',
     headerName: 'Content-Security-Policy',
-    description: 'Content Security Policy is an effective measure to protect your site from XSS attacks. By whitelisting sources of approved content, you can prevent the browser from loading malicious assets.',
-    missingText: 'Content Security Policy is an effective measure to protect your site from XSS attacks. By whitelisting sources of approved content, you can prevent the browser from loading malicious assets.'
+    description: 'Content-Security-Policy (CSP) defines which domains your browser is allowed to load scripts, styles, and media from, reducing XSS risk.',
+    missingText: 'No Content-Security-Policy header was returned. Without a CSP, the browser runs any script injected onto the page. Add a Content-Security-Policy header starting with default-src \'self\' and your trusted asset origins.'
   },
   {
     key: 'permissions-policy',
     displayName: 'Permissions Policy',
     headerName: 'Permissions-Policy',
-    description: 'Permissions Policy is a new header that allows a site to control which features and APIs can be used in the browser.',
-    missingText: 'Permissions Policy is a new header that allows a site to control which features and APIs can be used in the browser.'
+    description: 'Permissions-Policy lets you restrict which browser APIs—such as camera, microphone, and geolocation—your site and embedded frames can use.',
+    missingText: 'Permissions-Policy is not configured. Explicitly disabling unused browser APIs reduces risk from third-party scripts and embeds. Add: Permissions-Policy: camera=(), microphone=(), geolocation=()'
   }
 ];
 
@@ -55,30 +55,30 @@ const UPCOMING_HEADERS = [
   {
     name: 'Cross-Origin-Embedder-Policy',
     linkText: 'Cross Origin Embedder Policy',
-    description: 'allows a site to prevent assets being loaded that do not grant permission to load them via CORS or CORP.'
+    description: 'Prevents a document from loading cross-origin resources unless they explicitly grant permission via CORP or CORS.'
   },
   {
     name: 'Cross-Origin-Opener-Policy',
     linkText: 'Cross Origin Opener Policy',
-    description: 'allows a site to opt-in to Cross-Origin Isolation in the browser.'
+    description: 'Isolates your browsing context from cross-origin popups so other windows cannot access your page state.'
   },
   {
     name: 'Cross-Origin-Resource-Policy',
     linkText: 'Cross Origin Resource Policy',
-    description: 'allows a resource owner to specify who can load the resource.'
+    description: 'Lets your server specify whether other origins are allowed to embed your images, scripts, or static files.'
   }
 ];
 
 const ADDITIONAL_HEADER_TEMPLATES = {
-  'server': (val) => `This Server header seems to advertise the software being run on the server but you can remove or change this value.`,
-  'x-powered-by': (val) => `X-Powered-By can usually be seen with values like "PHP/5.5.9-1ubuntu4.5" or "ASP.NET". Trying to minimise the amount of information you give out about your server is a good idea. This header seems to have been altered to remove such information, but could still be removed.`,
-  'x-xss-protection': (val) => `X-XSS-Protection sets the configuration for the XSS Auditor built into older browsers. The recommended value was "X-XSS-Protection: 1; mode=block" but you should now look at Content Security Policy instead.`,
-  'referrer-policy': (val) => `Referrer Policy is a new header that allows a site to control how much information the browser includes with navigations away from a document and should be set by all sites.`,
-  'strict-transport-security': (val) => `HTTP Strict Transport Security is an excellent feature to support on your site and strengthens your implementation of TLS by getting the User Agent to enforce the use of HTTPS.`,
-  'x-content-type-options': (val) => `X-Content-Type-Options stops a browser from trying to MIME-sniff the content type and forces it to stick with the declared content-type. The only valid value for this header is "X-Content-Type-Options: nosniff".`,
-  'x-frame-options': (val) => `X-Frame-Options tells the browser whether you want to allow your site to be framed or not. By preventing a browser from framing your site you can defend against attacks like clickjacking.`,
-  'content-security-policy': (val) => `Content Security Policy is an effective measure to protect your site from XSS attacks. By whitelisting sources of approved content, you can prevent the browser from loading malicious assets.`,
-  'permissions-policy': (val) => `Permissions Policy is a new header that allows a site to control which features and APIs can be used in the browser.`
+  'server': (val) => `The Server header ("${val}") exposes web server software details. Consider removing or simplifying it in your server config to share less stack information.`,
+  'x-powered-by': (val) => `The X-Powered-By header ("${val}") reveals your backend framework. Removing this header reduces unnecessary server fingerprinting.`,
+  'x-xss-protection': (val) => `X-XSS-Protection targets legacy browser XSS filters and is largely deprecated. Keep your focus on a well-scoped Content-Security-Policy instead.`,
+  'referrer-policy': (val) => `Referrer-Policy is active ("${val}"), controlling what referrer data leaves your site when visitors follow outbound links.`,
+  'strict-transport-security': (val) => `Strict-Transport-Security is active ("${val}"), instructing browsers to enforce HTTPS on repeat visits.`,
+  'x-content-type-options': (val) => `X-Content-Type-Options is set ("${val}"), stopping browsers from MIME-sniffing files away from their declared type.`,
+  'x-frame-options': (val) => `X-Frame-Options is set ("${val}"), restricting how external sites can frame your pages.`,
+  'content-security-policy': (val) => `Content-Security-Policy is present, restricting which script, style, and resource origins the browser will trust.`,
+  'permissions-policy': (val) => `Permissions-Policy is configured, limiting access to sensitive browser features like camera, microphone, and geolocation.`
 };
 
 /**
@@ -272,11 +272,11 @@ export async function analyzeSecurityHeaders(targetUrl, options = { followRedire
   }
 
   // 7. Advanced analysis text
-  let advancedSummary = "Solid grade, let's perform a deeper security analysis of your website and APIs.";
+  let advancedSummary = "Core headers are partially configured. Review the missing headers below and check SSL/TLS and open ports with Security Scan.";
   if (grade === 'A+' || grade === 'A') {
-    advancedSummary = "Excellent security header configuration! Run continuous monitoring to detect regressions.";
+    advancedSummary = "Strong header coverage. All primary browser protection headers are in place; run Security Scan to verify SSL/TLS and server ports too.";
   } else if (grade === 'F' || grade === 'E' || grade === 'D') {
-    advancedSummary = "Critical security gaps detected. Deploy missing headers immediately to harden your defenses.";
+    advancedSummary = "Several key security headers are missing. Adding CSP, HSTS, X-Frame-Options, and X-Content-Type-Options below will meaningfully improve protection.";
   }
 
   return {

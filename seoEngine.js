@@ -73,8 +73,8 @@ export async function analyzeSeo(targetUrl, options = {}) {
       category: 'Meta Tags',
       severity: 'Critical',
       title: 'Missing Page Title Tag',
-      description: 'The page has no <title> tag. Search engines cannot display a headline in SERP snippets.',
-      recommendation: 'Add a descriptive <title> tag between 40 and 60 characters.'
+      description: 'No <title> tag was found in the page head. Search engines rely on this tag to generate the main clickable headline in search results.',
+      recommendation: 'Add a unique <title> tag in <head> between 40 and 60 characters describing what this page covers.'
     });
     titleData.status = 'missing';
   } else if (titleLength < 30) {
@@ -82,8 +82,8 @@ export async function analyzeSeo(targetUrl, options = {}) {
       category: 'Meta Tags',
       severity: 'Warning',
       title: 'Title Tag Too Short',
-      description: `Current title is ${titleLength} characters. Titles under 30 characters underutilize valuable search snippet space.`,
-      recommendation: 'Expand title to 45–60 characters to capture key search queries.'
+      description: `The page title is ${titleLength} characters long, which leaves little context for searchers and search engines.`,
+      recommendation: 'Expand the <title> tag to roughly 45–60 characters so it clearly describes the page topic and key terms.'
     });
     titleData.status = 'too_short';
   } else if (titleLength > 65) {
@@ -91,15 +91,15 @@ export async function analyzeSeo(targetUrl, options = {}) {
       category: 'Meta Tags',
       severity: 'Warning',
       title: 'Title Tag Exceeds Recommended Length',
-      description: `Current title is ${titleLength} characters. Google typically truncates titles longer than 60–65 characters (~600px).`,
-      recommendation: 'Keep primary title under 60 characters to avoid truncation in SERPs.'
+      description: `The page title is ${titleLength} characters long. Search engines usually cut off titles past 60–65 characters (~600px).`,
+      recommendation: 'Shorten the <title> tag to under 60 characters with the main topic near the front so it displays cleanly in search results.'
     });
     titleData.status = 'too_long';
   } else {
     addPass({
       category: 'Meta Tags',
-      title: 'Optimal Title Tag Length',
-      description: `Title is ${titleLength} characters, fitting within the ideal 40–60 character SERP window.`
+      title: 'Title Tag Length Looks Good',
+      description: `The <title> tag is ${titleLength} characters, which fits within the typical 40–60 character display range.`
     });
   }
 
@@ -117,8 +117,8 @@ export async function analyzeSeo(targetUrl, options = {}) {
       category: 'Meta Tags',
       severity: 'High',
       title: 'Missing Meta Description',
-      description: 'The page lacks a meta description. Search engines will generate automated fallbacks that often reduce click-through rates (CTR).',
-      recommendation: 'Provide an engaging 120–160 character meta description summarizing page value.'
+      description: 'No <meta name="description"> tag was found. Without one, search engines pull random page text for the snippet, which often lowers click-through rates.',
+      recommendation: 'Add a <meta name="description"> tag of 120–160 characters that summarizes the page clearly for readers.'
     });
     descData.status = 'missing';
   } else if (descLength < 70) {
@@ -126,8 +126,8 @@ export async function analyzeSeo(targetUrl, options = {}) {
       category: 'Meta Tags',
       severity: 'Warning',
       title: 'Meta Description Too Short',
-      description: `Current description is ${descLength} characters. Descriptions under 70 characters miss opportunities to persuade users to click.`,
-      recommendation: 'Expand description to 120–160 characters.'
+      description: `The meta description is ${descLength} characters, leaving snippet space unused to explain what the page offers.`,
+      recommendation: 'Expand the meta description to 120–160 characters with a clear summary of the page.'
     });
     descData.status = 'too_short';
   } else if (descLength > 165) {
@@ -135,15 +135,15 @@ export async function analyzeSeo(targetUrl, options = {}) {
       category: 'Meta Tags',
       severity: 'Warning',
       title: 'Meta Description May Be Truncated',
-      description: `Current description is ${descLength} characters. Descriptions over 160 characters are typically truncated by search engines.`,
-      recommendation: 'Trim description to 155–160 characters max.'
+      description: `The meta description is ${descLength} characters. Search results usually cut off descriptions over 160 characters.`,
+      recommendation: 'Trim the meta description to 155–160 characters so the full message stays visible.'
     });
     descData.status = 'too_long';
   } else {
     addPass({
       category: 'Meta Tags',
-      title: 'Optimal Meta Description',
-      description: `Meta description is ${descLength} characters (ideal 120–160 char range).`
+      title: 'Meta Description Length Looks Good',
+      description: `The meta description is ${descLength} characters, right inside the 120–160 character target range.`
     });
   }
 
@@ -353,8 +353,8 @@ export async function analyzeSeo(targetUrl, options = {}) {
       category: 'Structured Data',
       severity: 'High',
       title: 'Malformed JSON-LD Schema Script',
-      description: 'A <script type="application/ld+json"> on this page contains syntax errors and cannot be parsed by Google.',
-      recommendation: 'Validate and repair JSON-LD schema syntax using Google Rich Results Test.'
+      description: 'A <script type="application/ld+json"> block on this page has syntax errors, so search engines cannot parse your structured data.',
+      recommendation: 'Fix the JSON syntax error inside the <script type="application/ld+json"> block and verify it with the Google Rich Results Test.'
     });
   }
 
@@ -363,8 +363,8 @@ export async function analyzeSeo(targetUrl, options = {}) {
       category: 'Structured Data',
       severity: 'Low',
       title: 'No JSON-LD Structured Data Found',
-      description: 'Page has no JSON-LD schema markup. Adding Schema.org structured data unlocks Google Rich Snippets and Knowledge Panels.',
-      recommendation: 'Implement relevant JSON-LD schemas (Organization, WebSite, Article, Product, or FAQPage).'
+      description: 'No JSON-LD Schema.org markup was found on this page. Adding structured data helps search engines understand page entities and display rich results.',
+      recommendation: 'Add a <script type="application/ld+json"> block matching this page type (such as Organization, WebSite, Article, Product, or FAQPage).'
     });
   } else if (schemaList.length > 0) {
     addPass({

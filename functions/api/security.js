@@ -214,10 +214,14 @@ export async function onRequest(context) {
               `Qualys SSL Labs assigned a [${grade}] TLS rating for ${hostname}.`
             );
           } else {
-            await addFinding('[Qualys SSL Labs] Cached Report Pending', 'Info', 'TLS handshake succeeded; Qualys deep cache assessment is pending.');
+            await addFinding('[Qualys SSL Labs] Cached Assessment Pending', 'Info', 'TLS connection succeeded, but Qualys SSL Labs does not have a recent cached grade for this host.');
           }
+        } else {
+          await addFinding('[Qualys SSL Labs] Check Unavailable', 'Info', `Qualys SSL Labs returned HTTP ${sslResp.status}; external TLS grade could not be retrieved right now.`);
         }
-      } catch (_) {}
+      } catch (_) {
+        await addFinding('[Qualys SSL Labs] Check Timed Out', 'Info', 'Qualys SSL Labs did not respond in time; external TLS grade could not be checked during this run.');
+      }
     };
 
     await Promise.allSettled([runNetworkIntel(), runLiveHeaders(), runSslLabs()]);

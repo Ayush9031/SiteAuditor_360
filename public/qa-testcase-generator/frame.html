@@ -97,17 +97,17 @@
 
   <!-- Top Hero Header matching SiteAuditor 360 -->
   <header class="hero-search" style="text-align: center; padding: 16px 16px 20px; max-width: 900px; margin: 0 auto;">
-    <div class="hero-badge">🧪 SiteAuditor 360 &bull; Automated QA Testcase Studio &amp; DOM Inspector</div>
+    <div class="hero-badge">SiteAuditor 360 &bull; QA Test Case Generator</div>
     <h1 class="hero-title" style="margin-top:12px;">
-      Automated Web <span class="text-gradient">Testcase Generator</span>
+      Automated Web <span class="text-gradient">Test Case Generator</span>
     </h1>
     <p class="hero-subtitle">
-      Deeply inspect H1/H2 heading section containers, forms, headers, and footers to synthesize complete 12-column test suites instantly.
+      Inspect page headings, forms, navigation, and footers to generate a structured 12-column QA test suite ready for review or export.
     </p>
 
     <div style="display:flex; justify-content:center; align-items:center; gap:12px; margin-top:-8px; margin-bottom:12px; flex-wrap:wrap;">
       <span class="pulse-status-badge">
-        <span class="pulse-dot"></span> Section Engine v3.0 Active
+        <span class="pulse-dot"></span> DOM Section Parser Ready
       </span>
     </div>
   </header>
@@ -133,11 +133,11 @@
               <i class="fa-solid fa-link input-icon"></i>
               <input type="url" id="inputUrl" placeholder="Enter target website URL (e.g. https://example.com/)" required autocomplete="off">
               <button type="submit" class="btn btn-primary-gradient" id="btnAnalyzeUrl">
-                <i class="fa-solid fa-bolt"></i> Analyze & Generate Test Cases
+                <i class="fa-solid fa-bolt"></i> Generate Test Cases
               </button>
               <button type="button" class="btn-stop hidden" id="btnStopUrlAnalyze" onclick="stopAnalysis()">
                 <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
-                <span>Stop / Reset</span>
+                <span>Stop</span>
               </button>
             </div>
           </form>
@@ -151,11 +151,11 @@
             </div>
             <div class="form-action-right" style="display:flex; gap:10px; justify-content:flex-end; align-items:center; margin-top:14px;">
               <button type="submit" class="btn btn-primary-gradient" id="btnAnalyzeHtml">
-                <i class="fa-solid fa-microchip"></i> Parse HTML & Generate Test Cases
+                <i class="fa-solid fa-microchip"></i> Generate from HTML
               </button>
               <button type="button" class="btn-stop hidden" id="btnStopHtmlAnalyze" onclick="stopAnalysis()">
                 <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
-                <span>Stop / Reset</span>
+                <span>Stop</span>
               </button>
             </div>
           </form>
@@ -166,17 +166,17 @@
     <!-- Loading State -->
     <div class="loading-glass-state hidden" id="loadingState">
       <div class="glowing-spinner"></div>
-      <h3 class="loading-title">Analyzing Page Structure & Generating 12-Column Test Suite...</h3>
-      <p id="loadingMessage" class="loading-subtext">Extracting DOM tree, identifying H1/H2 section containers, forms, headers, footers, and enforcing "should be" validation results...</p>
+      <h3 class="loading-title">Inspecting Page Structure &amp; Building Test Suite...</h3>
+      <p id="loadingMessage" class="loading-subtext">Reading the page DOM, grouping sections, forms, headers, and footers, and writing test cases with clear expected results.</p>
       <div class="progress-steps-glow">
-        <div class="step active"><i class="fa-solid fa-globe"></i> Fetching DOM Tree</div>
-        <div class="step active"><i class="fa-solid fa-diagram-project"></i> Mapping Section Containers</div>
-        <div class="step active"><i class="fa-solid fa-check-double"></i> Formulating "should be" Test Cases</div>
+        <div class="step active"><i class="fa-solid fa-globe"></i> Reading Page DOM</div>
+        <div class="step active"><i class="fa-solid fa-diagram-project"></i> Grouping Page Sections</div>
+        <div class="step active"><i class="fa-solid fa-check-double"></i> Writing Expected Results</div>
       </div>
       <div style="margin-top: 16px;">
         <button type="button" class="btn-stop" id="btnStopLoading" onclick="stopAnalysis()">
           <svg width="14" height="14" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
-          <span>Stop / Reset</span>
+          <span>Stop</span>
         </button>
       </div>
     </div>

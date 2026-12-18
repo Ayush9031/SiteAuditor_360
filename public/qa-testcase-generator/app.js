@@ -91,7 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
       resultsWorkspace.classList.add('hidden');
       errorAlert.classList.add('hidden');
       scheduleHeightSync();
-      alert('Cache cleared successfully! Workstation has been reset to perform fresh, un-cached analysis.');
+      alert('Workspace cleared. Ready for a fresh test case run.');
     });
   }
 
@@ -131,14 +131,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnStopUrl = document.getElementById('btnStopUrlAnalyze');
     const btnStopHtml = document.getElementById('btnStopHtmlAnalyze');
 
-    if (btnUrl) { btnUrl.disabled = false; btnUrl.innerHTML = '<i class="fa-solid fa-bolt"></i> Analyze & Generate Test Cases'; }
-    if (btnHtml) { btnHtml.disabled = false; btnHtml.innerHTML = '<i class="fa-solid fa-microchip"></i> Parse HTML & Generate Test Cases'; }
+    if (btnUrl) { btnUrl.disabled = false; btnUrl.innerHTML = '<i class="fa-solid fa-bolt"></i> Generate Test Cases'; }
+    if (btnHtml) { btnHtml.disabled = false; btnHtml.innerHTML = '<i class="fa-solid fa-microchip"></i> Generate from HTML'; }
     if (btnStopUrl) btnStopUrl.classList.add('hidden');
     if (btnStopHtml) btnStopHtml.classList.add('hidden');
     if (loadingState) loadingState.classList.add('hidden');
 
     if (wasRunning) {
-      errorMessage.textContent = 'Analysis stopped by user.';
+      errorMessage.textContent = 'Test case generation stopped.';
       errorAlert.classList.remove('hidden');
     } else {
       // Act as Reset: clean workstation and form inputs
@@ -872,8 +872,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (btnStopUrl && payload.url) btnStopUrl.classList.remove('hidden');
     if (btnStopHtml && payload.rawHtml) btnStopHtml.classList.remove('hidden');
-    if (btnUrl) { btnUrl.disabled = true; btnUrl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing...'; }
-    if (btnHtml) { btnHtml.disabled = true; btnHtml.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Parsing...'; }
+    if (btnUrl) { btnUrl.disabled = true; btnUrl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generating...'; }
+    if (btnHtml) { btnHtml.disabled = true; btnHtml.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generating...'; }
 
     if (analyzeAbortController) {
       analyzeAbortController.abort();
@@ -936,7 +936,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (err.name === 'AbortError') {
-        errorMessage.textContent = 'Analysis stopped by user.';
+        errorMessage.textContent = 'Test case generation stopped.';
       } else {
         errorMessage.textContent = err.message;
       }
@@ -947,8 +947,8 @@ document.addEventListener('DOMContentLoaded', () => {
       loadingState.classList.add('hidden');
       if (btnStopUrl) btnStopUrl.classList.add('hidden');
       if (btnStopHtml) btnStopHtml.classList.add('hidden');
-      if (btnUrl) { btnUrl.disabled = false; btnUrl.innerHTML = '<i class="fa-solid fa-bolt"></i> Analyze & Generate Test Cases'; }
-      if (btnHtml) { btnHtml.disabled = false; btnHtml.innerHTML = '<i class="fa-solid fa-microchip"></i> Parse HTML & Generate Test Cases'; }
+      if (btnUrl) { btnUrl.disabled = false; btnUrl.innerHTML = '<i class="fa-solid fa-bolt"></i> Generate Test Cases'; }
+      if (btnHtml) { btnHtml.disabled = false; btnHtml.innerHTML = '<i class="fa-solid fa-microchip"></i> Generate from HTML'; }
       scheduleHeightSync();
     }
   }
