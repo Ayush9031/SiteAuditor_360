@@ -37,6 +37,7 @@ function escapeHtml(s) {
 // Theme Toggle (Dark Mode / Light Mode)
 function syncThemeToIframes(theme) {
   const currentTheme = theme || document.documentElement.getAttribute('data-theme') || 'light';
+  const isDark = currentTheme === 'dark';
   ['seoComparatorIframe', 'testcaseGenIframe'].forEach(id => {
     const iframe = document.getElementById(id);
     if (!iframe) return;
@@ -46,6 +47,7 @@ function syncThemeToIframes(theme) {
         if (doc.documentElement.getAttribute('data-theme') !== currentTheme) {
           doc.documentElement.setAttribute('data-theme', currentTheme);
         }
+        doc.documentElement.classList.toggle('dark', isDark);
       }
     } catch (_) {}
     try {
@@ -54,33 +56,37 @@ function syncThemeToIframes(theme) {
   });
 }
 
+function applyRootTheme(theme) {
+  const resolved = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', resolved);
+  document.documentElement.classList.toggle('dark', resolved === 'dark');
+  syncThemeToIframes(resolved);
+  return resolved;
+}
+
 function initTheme() {
   try {
     const saved = sessionStorage.getItem('siteauditor_theme');
     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const currentTheme = saved || (prefersDark ? 'dark' : 'light');
-    document.documentElement.setAttribute('data-theme', currentTheme);
-    syncThemeToIframes(currentTheme);
+    applyRootTheme(currentTheme);
   } catch (_) {}
 }
 
 function toggleTheme() {
-  const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  const current = (document.documentElement.getAttribute('data-theme') === 'dark' || document.documentElement.classList.contains('dark')) ? 'dark' : 'light';
   const next = current === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
+  applyRootTheme(next);
   try {
     sessionStorage.setItem('siteauditor_theme', next);
   } catch (_) {}
   trackGtmEvent('theme_toggled', { theme: next });
-  syncThemeToIframes(next);
 }
 
 if (typeof window !== 'undefined' && window.matchMedia) {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
     if (!sessionStorage.getItem('siteauditor_theme')) {
-      const theme = e.matches ? 'dark' : 'light';
-      document.documentElement.setAttribute('data-theme', theme);
-      syncThemeToIframes(theme);
+      applyRootTheme(e.matches ? 'dark' : 'light');
     }
   });
 }
@@ -794,6 +800,13 @@ async function fetchPageSpeedForPanel(url, strategy, signal = null) {
     }
 
     renderPanel(strategy, data);
+    recordQualivoraResult('pagespeed', {
+      name: 'Performance Audit (PageSpeed)',
+      url,
+      score: Math.round(data.scores?.performance ?? 0),
+      summary: `${strategy.toUpperCase()}: Performance ${Math.round(data.scores?.performance ?? 0)}/100, SEO ${data.scores?.seo ?? 0}/100, A11y ${data.scores?.accessibility ?? 0}/100`,
+      status: 'Completed'
+    });
     statusEls.forEach(el => {
       el.textContent = "✅ Done";
       el.style.color = "var(--color-green)";
@@ -976,6 +989,16 @@ function startCrawler(url) {
       });
       queuedEls.forEach(el => el.textContent = "0");
       currentUrlEls.forEach(el => el.textContent = "Complete");
+      const broken = Number(data.brokenFound || 0);
+      const checked = Number(data.totalChecked || 0);
+      const dlScore = broken === 0 ? 100 : Math.max(0, Math.round(100 - (broken / Math.max(checked, 1)) * 100));
+      recordQualivoraResult('deadlinks', {
+        name: 'Dead Link Checker',
+        url,
+        score: dlScore,
+        summary: `${checked} links checked, ${broken} broken`,
+        status: broken > 0 ? `${broken} Broken` : 'Clean'
+      });
     }
 
     if (data.type === 'error') {
@@ -1047,6 +1070,16 @@ async function fetchAccessibility(url, signal = null) {
 
     summaryTargets.forEach(el => {
       renderWaveDashboard(el.id, data);
+    });
+    const errCount = Number(data.summary?.errors ?? data.errors?.length ?? 0);
+    const alertCount = Number(data.summary?.alerts ?? data.alerts?.length ?? 0);
+    const a11yClsScore = Math.max(0, 100 - errCount * 8 - alertCount * 2);
+    recordQualivoraResult('a11yClassic', {
+      name: 'Accessibility Audit',
+      url,
+      score: a11yClsScore,
+      summary: `${errCount} errors, ${alertCount} contrast/alert findings`,
+      status: errCount > 0 ? `${errCount} Errors` : 'Passed'
     });
 
   } catch (e) {
@@ -1797,6 +1830,16 @@ async function runW3C(url, signal = null) {
     if (w3cBlock && data.summary.total > 0) {
       w3cBlock.classList.add("open");
     }
+    const w3cErrs = Number(data.summary?.errors || 0);
+    const w3cWarns = Number(data.summary?.warnings || 0);
+    const w3cScore = w3cErrs === 0 ? 100 : Math.max(0, 100 - w3cErrs * 10 - w3cWarns * 2);
+    recordQualivoraResult('w3c', {
+      name: 'W3C Validator',
+      url,
+      score: w3cScore,
+      summary: `${w3cErrs} HTML errors, ${w3cWarns} warnings (${sourceLabel})`,
+      status: w3cErrs === 0 ? 'Valid' : `${w3cErrs} Errors`
+    });
 
   } catch(e) {
     if (e.name === 'AbortError' || signal?.aborted) {
@@ -1886,6 +1929,13 @@ function startSecurityScan(url) {
         el.style.display = "block";
       });
     }
+    recordQualivoraResult('security', {
+      name: 'Security Scan',
+      url,
+      score: safeScore,
+      summary: `${Array.isArray(findingsList) ? findingsList.length : 0} security checks/findings recorded`,
+      status: safeScore >= 80 ? 'Passed' : 'Attention'
+    });
   }
 
   let receivedDone = false;
@@ -2185,19 +2235,25 @@ async function runSingleW3c() {
 }
 
 function filterSingleW3c(type, el) {
-  document.querySelectorAll('#singleW3cFilterAll, #singleW3cFilterError, #singleW3cFilterInfo').forEach(label => label.classList.remove('active'));
-  if (el) el.classList.add('active');
+  window.__singleW3cActiveType = type || 'all';
+  document.querySelectorAll('#singleW3cFilterAll, #singleW3cFilterError, #singleW3cFilterInfo').forEach(label => {
+    label.classList.remove('active', 'bg-light-primary', 'text-light-on-primary');
+    label.classList.add('border', 'border-light-outline-variant', 'dark:border-dark-outline-variant', 'text-light-on-surface', 'dark:text-dark-on-surface');
+  });
+  if (el) {
+    el.classList.add('active', 'bg-light-primary', 'text-light-on-primary');
+    el.classList.remove('border', 'border-light-outline-variant', 'dark:border-dark-outline-variant', 'text-light-on-surface', 'dark:text-dark-on-surface');
+  }
 
+  const q = (document.getElementById('w3cSearchInput')?.value || '').toLowerCase().trim();
   const cards = document.querySelectorAll('#singleW3cIssues .w3c-card');
   cards.forEach(card => {
-    if (type === 'all') {
+    const matchesType = window.__singleW3cActiveType === 'all' || card.classList.contains(`w3c-item-${window.__singleW3cActiveType}`);
+    const matchesSearch = !q || card.textContent.toLowerCase().includes(q);
+    if (matchesType && matchesSearch) {
       card.classList.remove('hidden');
     } else {
-      if (card.classList.contains(`w3c-item-${type}`)) {
-        card.classList.remove('hidden');
-      } else {
-        card.classList.add('hidden');
-      }
+      card.classList.add('hidden');
     }
   });
   if (typeof window.__refreshScrollReveals === "function") {
@@ -2269,17 +2325,18 @@ let currentA11y2Report = null;
 let activeA11y2Category = "All";
 
 const tabConfig = {
-  pagespeed: { tabId: "tabPagespeed", viewId: "pagespeedView", inputId: "pagespeedUrlInput" },
-  deadlinks: { tabId: "tabDeadlinks", viewId: "deadlinksView", inputId: "deadlinksUrlInput" },
-  a11yClassic: { tabId: "tabA11yClassic", viewId: "a11yClassicView", inputId: "a11yClassicUrlInput" },
-  w3c: { tabId: "tabW3c", viewId: "w3cView", inputId: "w3cUrlInput" },
-  security: { tabId: "tabSecurity", viewId: "securityView", inputId: "securityUrlInput" },
-  a11y2: { tabId: "tabA11y2", viewId: "a11y2View", inputId: "a11y2UrlInput" },
-  secHeaders: { tabId: "tabSecHeaders", viewId: "secHeadersView", inputId: "secHeadersUrlInput" },
-  seo: { tabId: "tabSeo", viewId: "seoView", inputId: "singleSeoUrl" },
-  imageExtractor: { tabId: "tabImageExtractor", viewId: "imageExtractorView", inputId: "ieTargetUrl" },
-  seoComparator: { tabId: "tabSeoComparator", viewId: "seoComparatorView", inputId: "pagespeedUrlInput" },
-  testcaseGen: { tabId: "tabTestcaseGen", viewId: "testcaseGenView", inputId: "pagespeedUrlInput" }
+  pagespeed: { tabId: "tabPagespeed", viewId: "pagespeedView", inputId: "pagespeedUrlInput", breadcrumb: "Overview" },
+  deadlinks: { tabId: "tabDeadlinks", viewId: "deadlinksView", inputId: "deadlinksUrlInput", breadcrumb: "Dead Link Checker" },
+  a11yClassic: { tabId: "tabA11yClassic", viewId: "a11yClassicView", inputId: "a11yClassicUrlInput", breadcrumb: "Accessibility Audit" },
+  w3c: { tabId: "tabW3c", viewId: "w3cView", inputId: "w3cUrlInput", breadcrumb: "W3C Validator" },
+  security: { tabId: "tabSecurity", viewId: "securityView", inputId: "securityUrlInput", breadcrumb: "Security Scan" },
+  a11y2: { tabId: "tabA11y2", viewId: "a11y2View", inputId: "a11y2UrlInput", breadcrumb: "Accessibility WCAG Audit" },
+  secHeaders: { tabId: "tabSecHeaders", viewId: "secHeadersView", inputId: "secHeadersUrlInput", breadcrumb: "Security Headers" },
+  seo: { tabId: "tabSeo", viewId: "seoView", inputId: "singleSeoUrl", breadcrumb: "SEO Audit" },
+  imageExtractor: { tabId: "tabImageExtractor", viewId: "imageExtractorView", inputId: "ieTargetUrl", breadcrumb: "Image Extractor" },
+  seoComparator: { tabId: "tabSeoComparator", viewId: "seoComparatorView", inputId: "pagespeedUrlInput", breadcrumb: "SEO Meta Comparator" },
+  testcaseGen: { tabId: "tabTestcaseGen", viewId: "testcaseGenView", inputId: "pagespeedUrlInput", breadcrumb: "QA Test Case Generator" },
+  reports: { tabId: "tabReports", viewId: "reportsView", inputId: null, breadcrumb: "Reports" }
 };
 
 const tabRoutes = {
@@ -2293,7 +2350,8 @@ const tabRoutes = {
   seo: "/seo-audit/",
   imageExtractor: "/image-extractor/",
   seoComparator: "/seo-meta-comparator/",
-  testcaseGen: "/qa-testcase-generator/"
+  testcaseGen: "/qa-testcase-generator/",
+  reports: "/#reports"
 };
 
 const routeToTab = {
@@ -2329,28 +2387,166 @@ const routeToTab = {
   "/seo-meta-comparator": "seoComparator",
   "/seo-meta-comparator/": "seoComparator",
   "/qa-testcase-generator": "testcaseGen",
-  "/qa-testcase-generator/": "testcaseGen"
+  "/qa-testcase-generator/": "testcaseGen",
+  "/reports": "reports",
+  "/reports/": "reports"
 };
 
 const tabTitles = {
-  pagespeed: "SiteAuditor 360 — Free Website Speed, SEO & Security Auditor",
-  deadlinks: "Broken Link Checker & Dead URL Crawler — SiteAuditor 360",
-  a11yClassic: "WCAG Accessibility Audit & Contrast Checker — SiteAuditor 360",
-  w3c: "Official W3C HTML Markup Validator — SiteAuditor 360",
-  security: "Website Security & SSL/TLS Vulnerability Scanner — SiteAuditor 360",
-  a11y2: "Accessibility 2.0 (WCAG 2.2 AA/AAA) Auditor — SiteAuditor 360",
-  secHeaders: "Scott Helme Security Headers Grader — SiteAuditor 360",
-  seo: "Technical SEO & Schema Markup Inspector — SiteAuditor 360",
-  imageExtractor: "Deep Image Extractor & WebP/AVIF Optimizer — SiteAuditor 360",
-  seoComparator: "SEO Meta Inspector & Staging Comparator — SiteAuditor 360",
-  testcaseGen: "Automated QA Testcase Generator & DOM Inspector — SiteAuditor 360"
+  pagespeed: "Qualivora — Every Website. Better Quality.",
+  deadlinks: "Dead Links Checker — Qualivora",
+  a11yClassic: "Accessibility Audit — Qualivora",
+  w3c: "W3C HTML Validator — Qualivora",
+  security: "Security Scan — Qualivora",
+  a11y2: "Accessibility WCAG Audit — Qualivora",
+  secHeaders: "Security Headers — Qualivora",
+  seo: "SEO Audit — Qualivora",
+  imageExtractor: "Image Extractor — Qualivora",
+  seoComparator: "SEO Meta Comparator — Qualivora",
+  testcaseGen: "QA Test Case Generator — Qualivora",
+  reports: "Unified Audit Reports — Qualivora"
 };
+
+window.qualivoraSessionReports = window.qualivoraSessionReports || {};
+
+function recordQualivoraResult(toolKey, entry) {
+  if (!toolKey || !entry) return;
+  window.qualivoraSessionReports[toolKey] = {
+    ...entry,
+    toolKey,
+    timestamp: new Date().toISOString()
+  };
+  updateQualivoraDashboardSummary();
+  renderQualivoraSessionReports();
+}
+
+function updateQualivoraDashboardSummary() {
+  const r = window.qualivoraSessionReports || {};
+  const perfScore = r.pagespeed?.score;
+  const seoScore = r.seo?.score;
+  const secScore = r.secHeaders?.score ?? r.security?.score;
+  const a11yScore = r.a11y2?.score ?? r.a11yClassic?.score;
+
+  const setTile = (elId, score, subId, subText) => {
+    const el = document.getElementById(elId);
+    const sub = subId ? document.getElementById(subId) : null;
+    if (el) el.textContent = typeof score === 'number' ? String(score) : '—';
+    if (sub && subText) sub.textContent = subText;
+  };
+
+  setTile('dashPerfScore', perfScore, 'dashPerfSub', r.pagespeed ? 'Lighthouse checked' : 'Not run yet');
+  setTile('dashSeoScore', seoScore, 'dashSeoSub', r.seo ? r.seo.status : 'Not run yet');
+  setTile('dashSecScore', secScore, 'dashSecSub', (r.secHeaders || r.security) ? (r.secHeaders?.status || r.security?.status) : 'Not run yet');
+  setTile('dashA11yScore', a11yScore, 'dashA11ySub', (r.a11y2 || r.a11yClassic) ? (r.a11y2?.status || r.a11yClassic?.status) : 'Not run yet');
+
+  const numericScores = Object.values(r).map(x => x.score).filter(s => typeof s === 'number');
+  const avg = numericScores.length ? Math.round(numericScores.reduce((a, b) => a + b, 0) / numericScores.length) : null;
+  const overallBadge = document.getElementById('dashOverallBadge');
+  const overallDesc = document.getElementById('dashOverallDesc');
+  const completedCount = Object.keys(r).length;
+
+  if (overallBadge) {
+    overallBadge.textContent = avg !== null ? `${avg} / 100` : '-- / 100';
+  }
+  if (overallDesc) {
+    if (completedCount > 0) {
+      const latest = Object.values(r).sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
+      overallDesc.innerHTML = `Recorded <strong class="text-light-on-surface dark:text-dark-on-surface">${completedCount}</strong> live engine ${completedCount === 1 ? 'audit' : 'audits'} this session (latest: <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">${escapeHtml(latest.url || 'target URL')}</span>).`;
+    } else {
+      overallDesc.textContent = 'Run an audit above or open any tool in the sidebar to capture live website telemetry in this session.';
+    }
+  }
+}
+
+function renderQualivoraSessionReports() {
+  const container = document.getElementById('reportsTableBody');
+  const emptyEl = document.getElementById('reportsEmptyState');
+  const countEl = document.getElementById('reportsCompletedCount');
+  const avgEl = document.getElementById('reportsAvgScore');
+  const urlEl = document.getElementById('reportsLastUrl');
+  if (!container) return;
+
+  const entries = Object.values(window.qualivoraSessionReports || {}).sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  if (countEl) countEl.textContent = `${entries.length} / 11`;
+  const numericScores = entries.map(e => e.score).filter(s => typeof s === 'number');
+  if (avgEl) avgEl.textContent = numericScores.length ? `${Math.round(numericScores.reduce((a, b) => a + b, 0) / numericScores.length)} / 100` : '-- / 100';
+  if (urlEl) urlEl.textContent = entries[0]?.url || 'No target audited yet';
+
+  if (entries.length === 0) {
+    container.innerHTML = '';
+    if (emptyEl) emptyEl.classList.remove('hidden');
+    return;
+  }
+  if (emptyEl) emptyEl.classList.add('hidden');
+  container.innerHTML = entries.map(e => {
+    const scoreStr = typeof e.score === 'number' ? `${e.score} / 100` : 'Recorded';
+    const badgeCls = (typeof e.score === 'number' && e.score >= 85)
+      ? 'bg-passed-container text-on-passed-container'
+      : (typeof e.score === 'number' && e.score >= 60)
+        ? 'bg-medium-container text-on-medium-container'
+        : (typeof e.score === 'number')
+          ? 'bg-critical-container text-on-critical-container'
+          : 'bg-info-container text-on-info-container';
+    return `
+      <tr>
+        <td class="py-gutter-md pr-gutter-md font-label text-label-md text-light-on-surface dark:text-dark-on-surface">${escapeHtml(e.name)}</td>
+        <td class="py-gutter-md pr-gutter-md font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-xs truncate">${escapeHtml(e.url || '—')}</td>
+        <td class="py-gutter-md pr-gutter-md"><span class="inline-flex px-gutter-sm py-0.5 rounded-full ${badgeCls} font-label text-label-sm">${escapeHtml(scoreStr)}</span></td>
+        <td class="py-gutter-md pr-gutter-md font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(e.summary || e.status || '')}</td>
+        <td class="py-gutter-md text-right"><button type="button" onclick="switchMainTab('${escapeHtml(e.toolKey)}', true, event)" class="px-gutter-sm py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-primary dark:text-dark-primary hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">Open Tool</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function exportQualivoraSessionJson() {
+  const entries = Object.values(window.qualivoraSessionReports || {});
+  if (!entries.length) {
+    alert('Run at least one audit before exporting the session report.');
+    return;
+  }
+  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), audits: entries }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `qualivora-session-report-${Date.now()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function closeMobileSidebarIfOpen() {
+  const nav = document.getElementById('sidebar-nav');
+  const toggle = document.getElementById('mobile-nav-toggle');
+  if (!nav || !toggle) return;
+  if (window.innerWidth < 1024 && !nav.classList.contains('hidden')) {
+    nav.classList.add('hidden');
+    nav.classList.remove('flex');
+    toggle.setAttribute('aria-expanded', 'false');
+  }
+}
+
+function navigateToOverviewSection(sectionId, event) {
+  if (event && event.preventDefault) event.preventDefault();
+  switchMainTab('pagespeed', true, null);
+  closeMobileSidebarIfOpen();
+  setTimeout(() => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    if (sectionId === 'performance-section') {
+      const inp = document.getElementById('pagespeedUrlInput');
+      if (inp) inp.focus({ preventScroll: true });
+    }
+  }, 60);
+}
 
 function switchMainTab(tabName, updateUrl = true, event = null) {
   if (event && event.preventDefault) {
     event.preventDefault();
   }
   const currentTab = (tabConfig[tabName] && tabName !== "classic") ? tabName : "pagespeed";
+  const ACTIVE_SIDEBAR_CLS = ['active', 'bg-light-primary-container', 'text-light-on-primary-container'];
+  const INACTIVE_SIDEBAR_CLS = ['text-dark-on-surface-variant', 'hover:bg-dark-surface-container-high', 'hover:text-dark-on-surface'];
 
   // Capture existing URL from any input
   let activeUrl = "";
@@ -2367,7 +2563,9 @@ function switchMainTab(tabName, updateUrl = true, event = null) {
     const tabEl = document.getElementById(cfg.tabId);
     const viewEl = document.getElementById(cfg.viewId);
     if (tabEl) {
-      tabEl.classList.remove("active");
+      ACTIVE_SIDEBAR_CLS.forEach(c => tabEl.classList.remove(c));
+      INACTIVE_SIDEBAR_CLS.forEach(c => tabEl.classList.add(c));
+      tabEl.removeAttribute("aria-current");
       tabEl.setAttribute("aria-selected", "false");
     }
     if (viewEl) {
@@ -2384,34 +2582,46 @@ function switchMainTab(tabName, updateUrl = true, event = null) {
     const targetInputEl = target.inputId ? document.getElementById(target.inputId) : null;
 
     if (activeTabEl) {
-      activeTabEl.classList.add("active");
+      INACTIVE_SIDEBAR_CLS.forEach(c => activeTabEl.classList.remove(c));
+      ACTIVE_SIDEBAR_CLS.forEach(c => activeTabEl.classList.add(c));
+      activeTabEl.setAttribute("aria-current", "page");
       activeTabEl.setAttribute("aria-selected", "true");
-      try {
-        activeTabEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-      } catch(_) {}
     }
     if (activeViewEl) {
       if (activeViewEl.style.display) activeViewEl.style.display = "";
       activeViewEl.classList.remove("hidden");
-      // Re-trigger entrance animation cleanly on every tab switch
       activeViewEl.classList.remove("tab-entering");
       void activeViewEl.offsetWidth;
       activeViewEl.classList.add("tab-entering");
     }
 
-    // Populate active URL if empty or placeholder
+    const breadcrumbEl = document.getElementById("activeBreadcrumbTitle");
+    if (breadcrumbEl && target.breadcrumb) {
+      breadcrumbEl.textContent = target.breadcrumb;
+    }
+
     if (activeUrl && targetInputEl && (!targetInputEl.value.trim() || targetInputEl.value.trim() === "https://example.com")) {
       targetInputEl.value = activeUrl;
     }
   }
 
+  closeMobileSidebarIfOpen();
+
+  if (currentTab === 'reports') {
+    renderQualivoraSessionReports();
+  }
+
   // Update browser address bar and history state if requested
   if (updateUrl && typeof window !== "undefined" && window.history && window.history.pushState) {
     const targetRoute = tabRoutes[currentTab] || "/";
-    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
-    const targetPath = targetRoute.replace(/\/+$/, '') || '/';
-    if (currentPath !== targetPath) {
+    if (targetRoute.startsWith("/#")) {
       window.history.pushState({ tab: currentTab }, "", targetRoute);
+    } else {
+      const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+      const targetPath = targetRoute.replace(/\/+$/, '') || '/';
+      if (currentPath !== targetPath || window.location.hash) {
+        window.history.pushState({ tab: currentTab }, "", targetRoute);
+      }
     }
     if (tabTitles[currentTab]) {
       document.title = tabTitles[currentTab];
@@ -2442,7 +2652,6 @@ function switchMainTab(tabName, updateUrl = true, event = null) {
     }
   }
 
-  // Smoothly scroll to the very top of the page on any tab switch event
   if (event) {
     try {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2451,10 +2660,96 @@ function switchMainTab(tabName, updateUrl = true, event = null) {
     }
   }
 
+  if (typeof window.lucide !== "undefined") {
+    try { window.lucide.createIcons(); } catch (_) {}
+  }
+
   if (typeof window.__refreshScrollReveals === "function") {
     requestAnimationFrame(window.__refreshScrollReveals);
   }
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof window.lucide !== 'undefined') {
+    try { window.lucide.createIcons(); } catch (_) {}
+  }
+  const mobileBtn = document.getElementById('mobile-nav-toggle');
+  const sidebarNav = document.getElementById('sidebar-nav');
+  if (mobileBtn && sidebarNav) {
+    mobileBtn.addEventListener('click', () => {
+      const isHidden = sidebarNav.classList.contains('hidden');
+      sidebarNav.classList.toggle('hidden', !isHidden);
+      sidebarNav.classList.toggle('flex', isHidden);
+      mobileBtn.setAttribute('aria-expanded', String(isHidden));
+    });
+  }
+
+  // Header search quick-jump across tools and reports
+  const searchInput = document.getElementById('headerToolSearch');
+  const searchDropdown = document.getElementById('headerSearchResults');
+  if (searchInput && searchDropdown) {
+    const searchItems = [
+      { key: 'pagespeed', label: 'Overview & Performance Audit', desc: 'PageSpeed & Core Web Vitals' },
+      { key: 'seo', label: 'SEO Audit', desc: 'Meta tags, canonicals, schema' },
+      { key: 'secHeaders', label: 'Security Headers', desc: 'CSP, HSTS & Scott Helme grading' },
+      { key: 'security', label: 'Security Scan', desc: 'SSL, TLS, ciphers & infrastructure' },
+      { key: 'a11yClassic', label: 'Accessibility Audit', desc: 'Contrast, alt text, ARIA & landmarks' },
+      { key: 'a11y2', label: 'WCAG Audit', desc: 'Chromium WCAG 2.0 / 2.1 / 2.2 check' },
+      { key: 'deadlinks', label: 'Dead Link Checker', desc: 'Site-wide 4xx/5xx link crawler' },
+      { key: 'w3c', label: 'W3C Validator', desc: 'HTML5 Nu Checker diagnostics' },
+      { key: 'imageExtractor', label: 'Image Extractor', desc: 'Formats, dimensions & broken images' },
+      { key: 'seoComparator', label: 'SEO Meta Comparator', desc: 'Side-by-side meta comparison' },
+      { key: 'testcaseGen', label: 'QA Test Case Generator', desc: 'Positive, negative & UI test suites' },
+      { key: 'reports', label: 'Session Reports', desc: 'Unified summary of executed audits' }
+    ];
+
+    const renderMatches = (query) => {
+      const q = (query || '').trim().toLowerCase();
+      if (!q) {
+        searchDropdown.classList.add('hidden');
+        return;
+      }
+      const matches = searchItems.filter(it => it.label.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q));
+      if (!matches.length) {
+        searchDropdown.innerHTML = `<div class="px-3 py-2 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">No matching tools found</div>`;
+      } else {
+        searchDropdown.innerHTML = matches.slice(0, 6).map(m => `
+          <button type="button" data-jump-tab="${m.key}" class="w-full text-left px-3 py-2 hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container flex flex-col">
+            <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">${escapeHtml(m.label)}</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(m.desc)}</span>
+          </button>
+        `).join('');
+      }
+      searchDropdown.classList.remove('hidden');
+    };
+
+    searchInput.addEventListener('input', (e) => renderMatches(e.target.value));
+    searchInput.addEventListener('focus', (e) => { if (e.target.value.trim()) renderMatches(e.target.value); });
+    searchDropdown.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-jump-tab]');
+      if (!btn) return;
+      switchMainTab(btn.getAttribute('data-jump-tab'), true, e);
+      searchInput.value = '';
+      searchDropdown.classList.add('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      if (!searchInput.contains(e.target) && !searchDropdown.contains(e.target)) {
+        searchDropdown.classList.add('hidden');
+      }
+    });
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const firstBtn = searchDropdown.querySelector('[data-jump-tab]');
+        if (firstBtn) {
+          e.preventDefault();
+          firstBtn.click();
+        }
+      } else if (e.key === 'Escape') {
+        searchDropdown.classList.add('hidden');
+      }
+    });
+  }
+});
 
 // Handle browser Back / Forward buttons & URL popstate
 if (typeof window !== "undefined") {
@@ -2742,6 +3037,13 @@ function renderA11y2Report(report) {
 
   badgeEl.textContent = report.complianceStatus || "Status Available";
   badgeEl.className = `compliance-badge badge-${scoreTheme}`;
+  recordQualivoraResult('a11y2', {
+    name: 'Accessibility WCAG Audit',
+    url: report.url,
+    score: Number(score || 0),
+    summary: `${report.summary?.failed || 0} violations, ${report.summary?.passed || 0} passed (${report.complianceStatus || 'WCAG 2.2'})`,
+    status: report.complianceStatus || 'Completed'
+  });
 
   // Counter cards
   const s = report.summary || {};
@@ -3153,6 +3455,15 @@ function renderSecurityHeadersReport(report) {
 
   // Advanced assessment text
   document.getElementById("secAdvancedText").textContent = report.advancedSummary;
+  const gradeScoreMap = { 'A+': 100, 'A': 92, 'B': 80, 'B+': 85, 'C': 70, 'D': 55, 'E': 40, 'F': 25 };
+  const missingCount = (report.missingHeaders || []).length;
+  recordQualivoraResult('secHeaders', {
+    name: 'Security Headers',
+    url: report.url,
+    score: gradeScoreMap[report.grade] ?? 75,
+    summary: `Grade ${report.grade || '-'} · ${missingCount} missing core header${missingCount === 1 ? '' : 's'}`,
+    status: `Grade ${report.grade || '-'}`
+  });
 
   // 3. Missing Headers Panel
   const missingContainer = document.getElementById("secMissingHeadersContainer");
@@ -3653,6 +3964,15 @@ function renderSeoResults(data) {
 
   const scorePill = document.getElementById("seoScorePill");
   if (scorePill) scorePill.textContent = `${data.score ?? 80} / 100`;
+  const seoScoreNum = Number(data.score ?? 80);
+  const seoIssCnt = Number(data.summary?.issuesCount ?? (data.issues?.length || 0));
+  recordQualivoraResult('seo', {
+    name: 'SEO Audit',
+    url: data.url,
+    score: seoScoreNum,
+    summary: `Grade ${data.grade || 'B'} · ${seoIssCnt} issue${seoIssCnt === 1 ? '' : 's'} detected`,
+    status: `Grade ${data.grade || 'B'}`
+  });
 
   const issuesPill = document.getElementById("seoIssuesPill");
   if (issuesPill) issuesPill.textContent = `${data.summary?.issuesCount ?? (data.issues?.length || 0)} Issues`;
@@ -4260,6 +4580,15 @@ function initImageExtractorModule() {
         updateIeMetrics();
         renderIeTable();
         stopIeScan(true);
+        const brokenImgs = ieImagesData.filter(im => Number(im.status) >= 400 || im.error).length;
+        const ieScore = ieImagesData.length ? Math.max(0, Math.round(100 - (brokenImgs / ieImagesData.length) * 100)) : 100;
+        recordQualivoraResult('imageExtractor', {
+          name: 'Image Extractor',
+          url: targetUrlInput ? targetUrlInput.value.trim() : '',
+          score: ieScore,
+          summary: `${ieImagesData.length} media assets across ${totalPgs} pages (${brokenImgs} broken)`,
+          status: brokenImgs > 0 ? `${brokenImgs} Broken` : 'All OK'
+        });
       } catch (_) {}
     };
 

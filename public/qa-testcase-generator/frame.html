@@ -12,7 +12,7 @@
   </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Automated QA Testcase Generator &amp; DOM Inspector — SiteAuditor 360</title>
+  <title>QA Test Case Generator — Qualivora</title>
   <meta name="description" content="Generate complete 12-column QA test suites automatically from any live webpage or HTML snippet. Powered by SiteAuditor 360 DOM Inspector Engine.">
   <meta name="keywords" content="QA test case generator, automated test cases, DOM inspector, test suite generator, QA testing tool, SiteAuditor 360">
   <meta name="author" content="SiteAuditor 360">
@@ -76,11 +76,13 @@
           }
         }
         document.documentElement.setAttribute('data-theme', theme || 'light');
+        document.documentElement.classList.toggle('dark', theme === 'dark');
       } catch(e) {}
     })();
     window.addEventListener('message', function(e) {
       if (e.data && e.data.type === 'SET_THEME' && e.data.theme) {
         document.documentElement.setAttribute('data-theme', e.data.theme);
+        document.documentElement.classList.toggle('dark', e.data.theme === 'dark');
       }
     });
   </script>
@@ -97,7 +99,7 @@
 
   <!-- Top Hero Header matching SiteAuditor 360 -->
   <header class="hero-search" style="text-align: center; padding: 16px 16px 20px; max-width: 900px; margin: 0 auto;">
-    <div class="hero-badge">SiteAuditor 360 &bull; QA Test Case Generator</div>
+    <div class="hero-badge">Qualivora &bull; QA Test Case Generator</div>
     <h1 class="hero-title" style="margin-top:12px;">
       Automated Web <span class="text-gradient">Test Case Generator</span>
     </h1>

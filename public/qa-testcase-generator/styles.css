@@ -3,42 +3,60 @@
    ========================================================= */
 
 :root {
-  --bg-dark: #f8fafc;
-  --bg-card: #ffffff;
-  --bg-card-solid: #ffffff;
-  --bg-input: #ffffff;
-  
-  --border-glass: #e2e8f0;
-  --border-glass-hover: #cbd5e1;
-  --border-muted: #f1f5f9;
+  --bg-dark: #FAF8FF;
+  --bg-card: #FFFFFF;
+  --bg-card-solid: #FFFFFF;
+  --bg-input: #FAF8FF;
 
-  --text-primary: #1e293b;
-  --text-secondary: #475569;
-  --text-heading: #0f172a;
-  --text-muted: #64748b;
+  --border-glass: #C3C6D7;
+  --border-glass-hover: #737686;
+  --border-muted: #EAEDFF;
+
+  --text-primary: #131B2E;
+  --text-secondary: #434655;
+  --text-heading: #131B2E;
+  --text-muted: #737686;
 
   /* Accent Gradients & Colors */
-  --primary-gradient: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-  --excel-gradient: linear-gradient(135deg, #10b981 0%, #047857 100%);
-  
-  --color-blue: #2563eb;
-  --color-purple: #7c3aed;
-  --color-red: #dc2626;
-  --color-cyan: #0284c7;
-  --color-amber: #d97706;
-  --color-emerald: #059669;
+  --primary-gradient: linear-gradient(135deg, #004AC6 0%, #2563EB 100%);
+  --excel-gradient: linear-gradient(135deg, #16A34A 0%, #15803D 100%);
 
-  --shadow-glow-blue: 0 4px 20px rgba(37, 99, 235, 0.15);
-  --shadow-glow-emerald: 0 4px 20px rgba(16, 185, 129, 0.15);
-  --shadow-card: 0 10px 30px rgba(15, 23, 42, 0.05);
+  --color-blue: #004AC6;
+  --color-purple: #2563EB;
+  --color-red: #DC2626;
+  --color-cyan: #006780;
+  --color-amber: #D97706;
+  --color-emerald: #16A34A;
 
-  --font-heading: 'Outfit', sans-serif;
+  --shadow-glow-blue: 0 4px 20px rgba(0, 74, 198, 0.14);
+  --shadow-glow-emerald: 0 4px 20px rgba(22, 163, 74, 0.15);
+  --shadow-card: 0 4px 14px rgba(19, 27, 46, 0.04);
+
+  --font-heading: 'Inter', sans-serif;
   --font-body: 'Inter', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-mono: 'Source Code Pro', monospace;
 
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+}
+
+[data-theme="dark"],
+html.dark {
+  --bg-dark: #0B1326;
+  --bg-card: #131B2E;
+  --bg-card-solid: #131B2E;
+  --bg-input: #0B1326;
+
+  --border-glass: #434655;
+  --border-glass-hover: #8D90A0;
+  --border-muted: #171F33;
+
+  --text-primary: #DAE2FD;
+  --text-secondary: #C3C6D7;
+  --text-heading: #DAE2FD;
+  --text-muted: #8D90A0;
+  --color-blue: #B4C5FF;
 }
 
 * {
