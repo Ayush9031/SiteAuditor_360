@@ -1432,10 +1432,14 @@ app.get("/api/crawl", async (req, res) => {
     let brokenFound = 0;
     let totalChecked = 0;
 
-    const CONCURRENCY = 25; 
-    const requestedMax = parseInt(req.query.maxPages) || 500;
-    const MAX_LINKS = Math.min(Math.max(requestedMax, 10), 10000);
-    sendEvent('status', { message: `Crawler started — max pages: ${MAX_LINKS}` });
+    const CONCURRENCY = 25;
+    const rawMax = String(req.query.maxPages || '').trim().toLowerCase();
+    const isUnlimited = !rawMax || rawMax === '0' || rawMax === 'unlimited' || rawMax === 'all';
+    const parsedMax = parseInt(rawMax, 10);
+    const MAX_LINKS = isUnlimited ? Infinity : Math.max(parsedMax || 0, 10);
+    let clientClosed = false;
+    req.on('close', () => { clientClosed = true; });
+    sendEvent('status', { message: 'Dynamic full-site crawl started — checking every discovered link...' });
 
     const getAgent = (u) => {
       try { return new URL(u).protocol === 'https:' ? httpsAgent : httpAgent; } catch(_) { return httpsAgent; }
@@ -1580,7 +1584,7 @@ app.get("/api/crawl", async (req, res) => {
     };
 
     const worker = async () => {
-      while (totalChecked < MAX_LINKS) {
+      while (!clientClosed && totalChecked < MAX_LINKS) {
         let current = null;
         while (queue.length > 0) {
           const candidate = queue.shift();
@@ -1591,7 +1595,7 @@ app.get("/api/crawl", async (req, res) => {
             break;
           }
         }
-        if (!current) break;
+        if (!current || clientClosed) break;
 
         if (SKIP_EXT.test(new URL(current.url, url).pathname) || isSocialShare(current.url)) continue;
 

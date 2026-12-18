@@ -221,10 +221,18 @@ function stopSinglePagespeed() {
   if (desktopStatus) { desktopStatus.textContent = "Stopped"; desktopStatus.style.color = "var(--color-orange)"; }
 }
 
+let deadlinkCrawlAborted = false;
+let deadlinkChunkAbortController = null;
+
 function stopSingleDeadlinks() {
+  deadlinkCrawlAborted = true;
   if (eventSource) {
     eventSource.close();
     eventSource = null;
+  }
+  if (deadlinkChunkAbortController) {
+    deadlinkChunkAbortController.abort();
+    deadlinkChunkAbortController = null;
   }
   const btn = document.getElementById("deadlinksRunBtn");
   if (btn) { btn.disabled = false; btn.textContent = "Check Links"; }
@@ -909,9 +917,16 @@ function renderPanel(prefix, data) {
 }
 
 function startCrawler(url) {
-  if (eventSource) eventSource.close();
-  const maxPages = document.getElementById('singleCrawlDepth')?.value || document.getElementById('crawlDepth')?.value || '500';
-  eventSource = new EventSource("/api/crawl?url=" + encodeURIComponent(url) + "&maxPages=" + maxPages);
+  if (eventSource) {
+    eventSource.close();
+    eventSource = null;
+  }
+  if (deadlinkChunkAbortController) {
+    deadlinkChunkAbortController.abort();
+    deadlinkChunkAbortController = null;
+  }
+  deadlinkCrawlAborted = false;
+  eventSource = new EventSource("/api/crawl?url=" + encodeURIComponent(url) + "&maxPages=0&_t=" + Date.now());
   let brokenCounter = 0;
 
   // Link type icons
@@ -925,8 +940,113 @@ function startCrawler(url) {
   const tbodies = [document.getElementById("crawlerTableBody"), document.getElementById("singleCrawlerTableBody")].filter(Boolean);
   const emptyStates = [document.getElementById("crawlerEmptyState"), document.getElementById("singleCrawlerEmptyState")].filter(Boolean);
 
+  function appendBrokenRow(data) {
+    brokenCounter++;
+    brokenEls.forEach(el => el.textContent = brokenCounter);
+    emptyStates.forEach(el => el.style.display = "none");
+
+    const statusStr = String(data.status || "Error");
+    let badgeBg = "#d93025";
+    if (statusStr.indexOf("Timeout") >= 0) badgeBg = "#e37400";
+    else if (statusStr.indexOf("DNS") >= 0) badgeBg = "#7b2fa6";
+    else if (statusStr.indexOf("Network") >= 0) badgeBg = "#5f6368";
+    else if (statusStr.indexOf("403") >= 0) badgeBg = "#e37400";
+    else if (statusStr.indexOf("301") >= 0 || statusStr.indexOf("302") >= 0) badgeBg = "#1a73e8";
+
+    const typeIcon = typeIcons[data.linkType] || '🔗';
+    let linkText = String(data.linkText || '—');
+    if (linkText.length > 50) linkText = linkText.substring(0, 50) + '…';
+
+    let shortUrl = String(data.url || '');
+    if (shortUrl.length > 60) shortUrl = shortUrl.substring(0, 60) + '…';
+    let shortSource = String(data.source || '');
+    if (shortSource.length > 50) shortSource = shortSource.substring(0, 50) + '…';
+
+    const rowHtml = '<td><span class="err-status" style="background:' + badgeBg + ';">' + escapeHtml(statusStr) + '</span></td>' +
+      '<td><span title="Type: ' + escapeHtml(data.linkType || 'a') + '">' + typeIcon + '</span> ' + escapeHtml(linkText) + '</td>' +
+      '<td><a href="' + escapeHtml(data.url || '') + '" target="_blank" rel="noopener noreferrer" style="color:var(--color-red); font-weight:500; word-break:break-all; font-size:12px;" title="' + escapeHtml(data.url || '') + '">' + escapeHtml(shortUrl) + '</a></td>' +
+      '<td><a href="' + escapeHtml(data.source || '') + '" target="_blank" rel="noopener noreferrer" style="color:var(--color-blue); font-size:12px; word-break:break-all;" title="' + escapeHtml(data.source || '') + '">' + escapeHtml(shortSource) + '</a></td>';
+
+    tbodies.forEach(tb => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = rowHtml;
+      tb.appendChild(tr);
+    });
+  }
+
+  function finishCrawler(totalChecked, brokenFound) {
+    const deadlinksStopBtn = document.getElementById("deadlinksStopBtn");
+    if (deadlinksStopBtn) deadlinksStopBtn.classList.add("hidden");
+    const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
+    if (deadlinksRunBtn) { deadlinksRunBtn.disabled = false; deadlinksRunBtn.textContent = "Check Links"; }
+    const checkedNum = Number(totalChecked ?? 0);
+    const brokenNum = Number(brokenFound ?? brokenCounter);
+    crawledEls.forEach(el => el.textContent = checkedNum);
+    brokenEls.forEach(el => el.textContent = brokenNum);
+    statusEls.forEach(el => {
+      el.textContent = `Link check complete — ${checkedNum} links checked, ${brokenNum} broken`;
+      el.style.color = "var(--color-green)";
+      el.style.animation = "none";
+    });
+    queuedEls.forEach(el => el.textContent = "0");
+    currentUrlEls.forEach(el => el.textContent = "Complete");
+    const dlScore = brokenNum === 0 ? 100 : Math.max(0, Math.round(100 - (brokenNum / Math.max(checkedNum, 1)) * 100));
+    recordQualivoraResult('deadlinks', {
+      name: 'Dead Link Checker',
+      url,
+      score: dlScore,
+      summary: `${checkedNum} links checked, ${brokenNum} broken`,
+      status: brokenNum > 0 ? `${brokenNum} Broken` : 'Clean'
+    });
+  }
+
+  async function continueChunks(state) {
+    let chunkState = state;
+    while (!deadlinkCrawlAborted && chunkState && Array.isArray(chunkState.nextQueue) && chunkState.nextQueue.length > 0) {
+      deadlinkChunkAbortController = new AbortController();
+      const resp = await fetch("/api/crawl", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: deadlinkChunkAbortController.signal,
+        body: JSON.stringify({
+          startUrl: url,
+          hostname: chunkState.hostname,
+          queue: chunkState.nextQueue,
+          visited: chunkState.visited,
+          totalChecked: chunkState.totalChecked,
+          brokenFound: chunkState.brokenFound
+        })
+      });
+      if (!resp.ok) {
+        throw new Error(`Crawler continuation failed (HTTP ${resp.status})`);
+      }
+      const resData = await resp.json();
+      if (deadlinkCrawlAborted) return;
+
+      if (Array.isArray(resData.broken)) {
+        resData.broken.forEach(appendBrokenRow);
+      }
+      crawledEls.forEach(el => el.textContent = resData.totalChecked ?? 0);
+      queuedEls.forEach(el => el.textContent = (resData.nextQueue || []).length);
+      if (resData.lastUrl) {
+        currentUrlEls.forEach(el => el.textContent = "Checking: " + resData.lastUrl);
+      }
+
+      if (resData.done || !resData.nextQueue || resData.nextQueue.length === 0) {
+        finishCrawler(resData.totalChecked, resData.brokenFound);
+        return;
+      }
+      chunkState = resData;
+    }
+    if (!deadlinkCrawlAborted && chunkState) {
+      finishCrawler(chunkState.totalChecked, chunkState.brokenFound);
+    }
+  }
+
   eventSource.onmessage = function(e) {
-    var data = JSON.parse(e.data);
+    if (deadlinkCrawlAborted) return;
+    let data;
+    try { data = JSON.parse(e.data); } catch (_) { return; }
 
     if (data.type === 'status') {
       statusEls.forEach(el => el.textContent = '🕷️ ' + data.message);
@@ -941,68 +1061,34 @@ function startCrawler(url) {
     }
 
     if (data.type === 'broken') {
-      brokenCounter++;
-      brokenEls.forEach(el => el.textContent = brokenCounter);
-      emptyStates.forEach(el => el.style.display = "none");
+      appendBrokenRow(data);
+    }
 
-      // Status badge with description
-      var statusStr = data.status || "Error";
-      var badgeBg = "#d93025"; // Red for 4xx/5xx
-      if (statusStr.indexOf("Timeout") >= 0)     badgeBg = "#e37400"; // orange
-      else if (statusStr.indexOf("DNS") >= 0)    badgeBg = "#7b2fa6"; // purple
-      else if (statusStr.indexOf("Network") >= 0) badgeBg = "#5f6368"; // grey
-      else if (statusStr.indexOf("403") >= 0)    badgeBg = "#e37400"; // orange
-      else if (statusStr.indexOf("301") >= 0 || statusStr.indexOf("302") >= 0) badgeBg = "#1a73e8"; // blue for redirects
-
-      var typeIcon = typeIcons[data.linkType] || '🔗';
-      var linkText = data.linkText || '—';
-      if (linkText.length > 50) linkText = linkText.substring(0, 50) + '…';
-
-      // Truncate URLs for display
-      var shortUrl = data.url;
-      if (shortUrl.length > 60) shortUrl = shortUrl.substring(0, 60) + '…';
-      var shortSource = data.source;
-      if (shortSource.length > 50) shortSource = shortSource.substring(0, 50) + '…';
-
-      const rowHtml = '<td><span class="err-status" style="background:' + badgeBg + ';">' + statusStr + '</span></td>' +
-        '<td><span title="Type: ' + (data.linkType || 'a') + '">' + typeIcon + '</span> ' + linkText + '</td>' +
-        '<td><a href="' + data.url + '" target="_blank" style="color:var(--color-red); font-weight:500; word-break:break-all; font-size:12px;" title="' + data.url + '">' + shortUrl + '</a></td>' +
-        '<td><a href="' + data.source + '" target="_blank" style="color:var(--color-blue); font-size:12px; word-break:break-all;" title="' + data.source + '">' + shortSource + '</a></td>';
-
-      tbodies.forEach(tb => {
-        var tr = document.createElement("tr");
-        tr.innerHTML = rowHtml;
-        tb.appendChild(tr);
+    if (data.type === 'chunk') {
+      if (eventSource) { eventSource.close(); eventSource = null; }
+      continueChunks(data).catch(err => {
+        if (err.name === 'AbortError' || deadlinkCrawlAborted) return;
+        const deadlinksStopBtn = document.getElementById("deadlinksStopBtn");
+        if (deadlinksStopBtn) deadlinksStopBtn.classList.add("hidden");
+        const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
+        if (deadlinksRunBtn) { deadlinksRunBtn.disabled = false; deadlinksRunBtn.textContent = "Check Links"; }
+        statusEls.forEach(el => {
+          el.textContent = `Link check error: ${err.message}`;
+          el.style.color = "var(--color-red)";
+          el.style.animation = "none";
+        });
       });
     }
 
     if (data.type === 'done') {
-      eventSource.close();
-      const deadlinksStopBtn = document.getElementById("deadlinksStopBtn");
-      if (deadlinksStopBtn) deadlinksStopBtn.classList.add("hidden");
-      const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
-      if (deadlinksRunBtn) { deadlinksRunBtn.disabled = false; deadlinksRunBtn.textContent = "Check Links"; }
-      statusEls.forEach(el => {
-        el.textContent = "Link check complete — " + data.totalChecked + " links checked, " + data.brokenFound + " broken";
-        el.style.color = "var(--color-green)";
-        el.style.animation = "none";
-      });
-      queuedEls.forEach(el => el.textContent = "0");
-      currentUrlEls.forEach(el => el.textContent = "Complete");
-      const broken = Number(data.brokenFound || 0);
-      const checked = Number(data.totalChecked || 0);
-      const dlScore = broken === 0 ? 100 : Math.max(0, Math.round(100 - (broken / Math.max(checked, 1)) * 100));
-      recordQualivoraResult('deadlinks', {
-        name: 'Dead Link Checker',
-        url,
-        score: dlScore,
-        summary: `${checked} links checked, ${broken} broken`,
-        status: broken > 0 ? `${broken} Broken` : 'Clean'
-      });
+      if (eventSource) { eventSource.close(); eventSource = null; }
+      const total = data.totalChecked ?? data.totalScanned ?? Number(crawledEls[0]?.textContent || 0);
+      const broken = data.brokenFound ?? data.totalBroken ?? brokenCounter;
+      finishCrawler(total, broken);
     }
 
     if (data.type === 'error') {
-      eventSource.close();
+      if (eventSource) { eventSource.close(); eventSource = null; }
       const deadlinksStopBtn = document.getElementById("deadlinksStopBtn");
       if (deadlinksStopBtn) deadlinksStopBtn.classList.add("hidden");
       const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
@@ -1016,7 +1102,8 @@ function startCrawler(url) {
   };
 
   eventSource.onerror = () => {
-    eventSource.close();
+    if (eventSource) { eventSource.close(); eventSource = null; }
+    if (deadlinkCrawlAborted) return;
     const deadlinksStopBtn = document.getElementById("deadlinksStopBtn");
     if (deadlinksStopBtn) deadlinksStopBtn.classList.add("hidden");
     const deadlinksRunBtn = document.getElementById("deadlinksRunBtn");
