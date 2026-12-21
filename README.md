@@ -1,55 +1,44 @@
-# SiteAuditor 360 🌐⚡🛡️
+# Qualivora
 
-> **The Ultimate Website Quality, Security, Accessibility & SEO Intelligence Platform**
+> **Every Website. Better Quality.**
 
-SiteAuditor 360 is an enterprise-grade web audit suite engineered to execute multi-dimensional frontend, backend, security, accessibility, and SEO evaluations from a unified control center.
-
----
-
-## 🚀 Key Quality Pillars & Engines
-
-1. **Google PageSpeed & Core Web Vitals:** Live mobile and desktop Lighthouse v10 diagnostics measuring LCP (< 2.5s), CLS (< 0.1), INP (< 200ms), FCP, and TBT.
-2. **Technical SEO & Schema Inspector:** Deep audit of title tags, meta descriptions, canonical URLs, robots.txt directives, XML sitemaps, OpenGraph cards, and JSON-LD structured data.
-3. **Scott Helme Security Headers Grading:** Enterprise HTTP response header grading (A+ to F) following the Scott Helme / SecurityHeaders.com standard (CSP, HSTS, X-Frame-Options, Permissions-Policy).
-4. **WCAG 2.1 & 2.2 AA/AAA Accessibility:** Automated evaluation powered by Axe-Core 4.11 and Puppeteer. Analyzes color contrast ratios, ARIA landmarks, form labels, and keyboard navigability.
-5. **Dead Links & Broken Hyperlinks Crawler:** High-speed asynchronous link spider (up to 10,000 URLs) detecting 404 broken links, 500 server crashes, and circular redirect chains.
-6. **Automated QA Testcase Studio:** DOM inspector segmenting H1/H2 heading containers and forms to synthesize complete 12-column QA test suites for staging and prod verification.
-7. **Staging vs Live SEO Comparator:** Side-by-side pre-deploy metadata diffing across WordPress ACF post types, Next.js sitemaps, and custom web applications.
-8. **Deep Image Optimization Inspector:** Image dimension checker, broken `src` detector, WebP/AVIF format advisor, and missing `alt` attribute scanner.
-9. **W3C HTML5 Validator:** Direct syntax validation against official W3C Nu HTML Checker standards.
+Qualivora ([https://siteauditor-360.pages.dev/](https://siteauditor-360.pages.dev/)) is an all-in-one website quality, security, accessibility, SEO, and QA testing platform featuring 11 audit engines and live unified session reporting.
 
 ---
 
-## 🛠️ Technology Stack
+## Integrated Audit Engines
 
-* **Runtime:** Node.js (ES Modules)
-* **Backend:** Express.js, Axios, Cheerio, Puppeteer, Axe-Core
-* **Frontend:** Vanilla HTML5, CSS3 (Design Tokens & Glassmorphism), Modern JavaScript
-* **Security:** SSRF Protection Guard, IP Blacklist Validator, Input Sanitization
+1. **Overview & Performance Audit (`/`):** Mobile and Desktop Google Lighthouse / PageSpeed Core Web Vitals (`FCP`, `LCP`, `CLS`, `TBT`, `SI`, `INP`), CrUX real-user telemetry, and live Session Health Score tracking.
+2. **SEO Audit (`/seo-audit/`):** 7 diagnostic subviews (Summary, Headers, Images, Links, Social, Tools, Issues & Fixes), SERP snippet simulator, canonical/robots validation, Open Graph, and Schema.org JSON-LD inspection.
+3. **Security Headers (`/security-headers/`):** Scott Helme HTTP security header grading (`A+` to `F`), raw header viewer, remediation directives, and PDF report export.
+4. **Security Scan (`/security-scan/`):** HTTPS enforcement, Qualys SSL Labs TLS rating, DNS & Shodan InternetDB checks, SSE streaming with JSON fallback, and transparent unavailable-probe labeling.
+5. **Accessibility Audit (`/accessibility/`):** Fast Axe & WAVE DOM audit covering color contrast, missing alt text, unlabeled inputs, ARIA roles, and landmark structure.
+6. **WCAG 2.2 Compliance Audit (`/accessibility-2/`):** Headless Chromium WCAG 2.0 / 2.1 / 2.2 Level A, AA, and AAA audit with severity/category filters, element inspector modal, manual checklist, and PDF export.
+7. **Dead Links Checker (`/dead-links/`):** Dynamic full-site crawler with **no fixed depth or page limit**—discovers and checks every reachable internal and external link via concurrent Node SSE (`server.js`) or stateless chunk continuation across Cloudflare Pages Functions (`functions/api/crawl.js`).
+8. **W3C HTML Validator (`/w3c-validator/`):** W3C Nu HTML Checker validation with HTML5 Standards Engine fallback, Error/Warning filtering, live search, and HTML-escaped code snippets.
+9. **Image & Asset Extractor (`/image-extractor/`):** Site-wide concurrent media crawler classifying WebP, AVIF, PNG, JPG, SVG, logos, and videos, flagging broken links with lightbox inspection and CSV/JSON export.
+10. **SEO Meta Comparator (`/seo-meta-comparator/`):** Side-by-side Live vs. Staging/Competitor metadata diffing with WordPress/Sitemap helpers.
+11. **QA Test Case Generator (`/qa-testcase-generator/`):** Semantic DOM parser generating 12-column QA test suites (Positive, Negative, UI/Responsive, Accessibility) from live URLs or pasted HTML with CSV/Excel export.
+12. **Unified Session Reports (`/#reports`):** Real-time report aggregator computing live score averages and summaries strictly from engines completed in the current session, with JSON export and print support.
 
 ---
 
-## 📦 Quick Start
+## Documentation PDF
 
-### 1. Install Dependencies
+Full architectural and operational documentation is bundled at [SiteAuditor360_System_Documentation.pdf](file:///c:/SiteAuditor_360/public/SiteAuditor360_System_Documentation.pdf) (accessible via the **Documentation** link in the Qualivora sidebar).
+
+---
+
+## Local Development
+
 ```bash
 npm install
+npm start
 ```
 
-### 2. Configure Environment (Optional)
-Create a `.env` file in the root directory:
+Open `http://localhost:3000` in your browser. Optional `.env`:
+
 ```env
 PORT=3000
 PAGESPEED_API_KEY=your_google_pagespeed_api_key_here
 ```
-
-### 3. Launch Platform
-```bash
-npm start
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
----
-
-## 📄 License
-MIT License &copy; 2026 SiteAuditor 360. All rights reserved.
